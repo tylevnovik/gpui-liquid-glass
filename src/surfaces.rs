@@ -17,6 +17,68 @@ pub mod metrics {
     pub const CARD_RADIUS: f32 = 28.;
 }
 
+/// Files from the shell or encoded image bytes pasted by the user.
+/// The application chooses which items to accept and how to read them.
+#[derive(Debug, PartialEq, Eq)]
+pub enum DropContent {
+    Paths(ExternalPaths),
+    Image(Image),
+}
+
+impl DropContent {
+    /// Extract the first nonempty file list or image from an explicit paste.
+    /// Never reads the clipboard or promotes arbitrary text to a file path.
+    pub fn from_clipboard(item: ClipboardItem) -> Option<Self> {
+        item.into_entries().find_map(|entry| match entry {
+            ClipboardEntry::ExternalPaths(paths) if !paths.paths().is_empty() => {
+                Some(Self::Paths(paths))
+            }
+            ClipboardEntry::Image(image) if !image.bytes().is_empty() => Some(Self::Image(image)),
+            _ => None,
+        })
+    }
+}
+
+/// A drop target with a stable border and a release-only callback. Supply its
+/// contents with `.child(...)` and offer an equivalent button or keyboard action.
+/// Call [DropContent::from_clipboard] from the view's paste handler.
+pub fn drop_zone(
+    id: impl Into<ElementId>,
+    label: impl Into<SharedString>,
+    p: Palette,
+    accept: impl Fn(&DropContent, &mut Window, &mut App) + 'static,
+) -> Stateful<Div> {
+    col()
+        .id(id)
+        .role(Role::Group)
+        .aria_label(label.into())
+        .rounded(p.radius(10., 20.))
+        .border_2()
+        .border_color(rgba(0))
+        .drag_over::<ExternalPaths>(move |s, _, _, _| {
+            s.bg(tint(p.blue, if p.dark { 36 } else { 18 }))
+                .border_color(rgb(p.blue))
+        })
+        // GPUI 0.3.0 suppresses hover after keyboard input, including for
+        // platform file drags. Restore pointer modality once on entry. Remove
+        // this guard when the pinned GPUI includes zed-industries/gpui#323.
+        .on_drag_move::<ExternalPaths>(|drag, w, cx| {
+            if w.last_input_was_keyboard() {
+                let event = drag.event.clone();
+                w.defer(cx, move |w, cx| {
+                    if cx.has_active_drag() && w.last_input_was_keyboard() {
+                        w.dispatch_event(PlatformInput::MouseMove(event), cx);
+                    }
+                });
+            }
+        })
+        .on_drop(move |paths: &ExternalPaths, w, cx| {
+            if !paths.paths().is_empty() {
+                accept(&DropContent::Paths(paths.clone()), w, cx);
+            }
+        })
+}
+
 /// A compact group of navigation and toolbar actions.
 pub fn toolbar(p: Palette) -> Div {
     row()
@@ -192,4 +254,40 @@ pub fn elevated_lens(p: Palette, rounding: f32, frost: f32, elevation: f32) -> i
     )
     .absolute()
     .inset_0()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::DropContent;
+    use gpui_kit::{ClipboardEntry, ClipboardItem, ExternalPaths, Image, ImageFormat};
+
+    #[test]
+    fn text_and_empty_payloads_are_not_file_imports() {
+        let mut item = ClipboardItem::new_string("sample.png".into());
+        item.entries
+            .push(ClipboardEntry::ExternalPaths(ExternalPaths::default()));
+        item.entries.push(ClipboardEntry::Image(Image::from_bytes(
+            ImageFormat::Png,
+            vec![],
+        )));
+        assert_eq!(DropContent::from_clipboard(item), None);
+    }
+
+    #[test]
+    fn one_paste_selects_one_payload_without_losing_paths() {
+        let paths = ExternalPaths(vec!["one.png".into(), "two.jpg".into()].into());
+        let image = Image::from_bytes(ImageFormat::Png, vec![1, 2, 3]);
+        let mut item = ClipboardItem::new_string("fallback".into());
+        item.entries
+            .push(ClipboardEntry::ExternalPaths(paths.clone()));
+        item.entries.push(ClipboardEntry::Image(image.clone()));
+        assert_eq!(
+            DropContent::from_clipboard(item),
+            Some(DropContent::Paths(paths))
+        );
+        assert_eq!(
+            DropContent::from_clipboard(ClipboardItem::new_image(&image)),
+            Some(DropContent::Image(image))
+        );
+    }
 }
