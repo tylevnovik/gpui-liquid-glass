@@ -1,6 +1,7 @@
 pub mod light;
 pub mod menu;
 pub mod picker;
+mod ranking;
 use gpui_kit as gpui;
 use gpui_kit::{
     assets::IconName as Glyph,
@@ -8,6 +9,7 @@ use gpui_kit::{
     prelude::*,
     *,
 };
+pub use ranking::{RankedItem, ranked_bars};
 
 #[cfg(windows)]
 pub use gpui_renderer_d3d11::glass::Material as Glass;

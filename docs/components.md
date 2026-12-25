@@ -21,7 +21,7 @@ See [the interactive gallery](gallery.md) for pagination, split panes, autocompl
 | A toggle | `Switch::new(id, label, on, change)` | The callback receives `&()`. Toggle once and notify. |
 | A value | `Slider::new(id, label, fraction, change).width(230.)` | Fractions are 0 to 1. The callback receives `&f32`. Arrow keys adjust the value. Home and End reach the limits. |
 | Status | `Notice::default()` | Store on the view. Call `.done`, `.attention`, `.error` or `.progress`. Attach its `.layer(Placement::Bottom, w, cx, access)` at the root. |
-| Confirmation | `Dialog::<Action>::default()` | Call `.open(Question::new(title, detail, verb), action, w, cx)`. Render `.layer` last. Forward active keys to `.key`, execute a returned action only through `.answer`. |
+| Confirmation | `Dialog::<Action>::default()` | Call `.open(Question::new(title, detail, verb), action, w, cx)`. By default the button and its accessible name inherit `Labels::cancel`. Override one question with `.cancel_label("Keep editing")`. Render `.layer` last. Forward active keys to `.key`, execute a returned action only through `.answer`. |
 | Content above a scene | `surfaces::{Scene, panel, lens}` | A scene fills the parent. Add the lens as the first child of a relative box, then put crisp foreground elements on it. |
 
 An application can import these names together.
@@ -99,6 +99,20 @@ let order = Picker::new(
 Use an invariant ID. Give each option a primary label and an optional short hint. A heading is inert. The selected item supplies the closed button's value. If a custom toolbar is drawn inside the window, use `top_inset` to reserve its height. The ordinary client area starts at zero. The list scrolls internally after twelve visible rows. Hold and scrub to choose on release, or click once and navigate with the keyboard.
 
 ![A single anchored surface with descriptions beside preset names](media/menu.png)
+
+## Show ranked counts
+
+Use [the ranked bars example](../examples/ranked_bars.rs) for short, interactive summaries. `components::ranked_bars` takes an ID, a palette, an RGB color, a sequence of `RankedItem::new(key, label, count, action)` and a typed callback. Pass stable string keys unique within the list. The application decides the order. The largest count sets the scale, ties have equal length and a zero has an empty track. Counts remain visible when long labels truncate. Hover for the full caption or use Tab and Enter to activate a row.
+
+```powershell
+cargo run --locked --example ranked_bars
+$env:RANKED_BARS_VERIFY = Join-Path $env:TEMP ("bars-" + [guid]::NewGuid())
+try {
+    cargo run --locked --features capture --example ranked_bars
+} finally {
+    Remove-Item Env:RANKED_BARS_VERIFY
+}
+```
 
 ## Compose feedback
 
