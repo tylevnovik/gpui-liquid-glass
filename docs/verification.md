@@ -21,6 +21,7 @@ Start in the repository root. Use fresh output folders. The file browser check r
 ```powershell
 cargo run --release --locked --features capture -- --verify captures/playground
 cargo run --release --locked --features capture --example files -- --verify captures/files
+cargo run --release --locked --features capture --example receipt_scanner -- --verify captures/receipt
 ```
 
 The [Playground checks](../playground/check/assertions.rs) dispatch GPUI pointer events to measured targets and check state and geometry. They cover grabbing, dragging and releasing a lens, switching shapes, crossing the resting point, cancelling a slider, keyboard movement, menu selection, dialog cancellation and confirmation, dark and light themes, solid fallback, reduced motion and a compact viewport. The shader check varies one parameter at a time and counts pixels that change inside the lens on a fixed grid. The result varies by display scale and GPU.
@@ -29,7 +30,9 @@ The [component replay](../playground/gallery/replay.rs) is included in `--verify
 
 The [Files replay](../examples/files/replay.rs) waits for real background work, checks selection and filtering, switches layouts, visits an empty directory and exercises the missing-folder error. It writes only test material in its output folder. The application itself reads local files and never invokes an external viewer.
 
-To capture one ordinary example, use the standard host. The size is in logical pixels. The default is 1060 × 720. The output directory must exist.
+The [Receipt Scanner replay](../examples/receipt_scanner/replay.rs) uses `capture::run_with_config` to exercise the same custom title bar and window limits as the interactive example. It checks equal cell widths, drag reversal and cancellation, keyboard selection, validation, Escape dismissal, platform file drags after keyboard input, cancelled work and a completed sample. `capture::file_drop` injects one GPUI file event at a time. The paths are synthetic. The replay leaves the system clipboard, cursor and file picker alone. Inspect the day, night, compact, hover, progress, error and solid frames in the fresh output folder.
+
+To capture one ordinary example, use the standard host. The size is in logical pixels. The default is 1060 × 720 or the configured initial size for `run_with_config`. The output directory must exist.
 
 ```powershell
 $env:GLASS_SNAPSHOT = Join-Path $env:TEMP 'glass.png'

@@ -45,6 +45,9 @@ cargo run --locked --example quick_start
 # A read-only browser starting in this repository
 cargo run --locked --example files -- .
 
+# A compact window with drag and drop, paste and simulated progress
+cargo run --release --locked --example receipt_scanner
+
 # A standalone Cargo project next to this checkout
 ./scripts/new-app.ps1 ../my-glass-app -Name my-glass-app
 cargo run --manifest-path ../my-glass-app/Cargo.toml
@@ -62,6 +65,17 @@ A coding agent with no previous conversation received the library, a quick examp
 </picture>
 
 [Light grid](docs/media/files-light.png) · [Dark list](docs/media/files-dark.png) · [Smallest example](examples/quick_start.rs)
+
+### A compact drop target
+
+[Receipt Scanner](examples/receipt_scanner/README.md) combines a custom title bar, equal-width icon tabs and a file drop zone in a window that fits at 440 × 488. Choose **Try sample** to see progress, cancel and retry. The example runs offline with simulated results and never opens the camera or reads a selected file.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/media/receipt-dark.png">
+  <img alt="Receipt Scanner with Photo, Camera and Manual tabs on a glass panel over an illustrated bay" src="docs/media/receipt-light.png" width="100%">
+</picture>
+
+[Day](docs/media/receipt-light.png) · [Night](docs/media/receipt-dark.png) · [Native replay](examples/receipt_scanner/replay.rs) · [Artwork license](examples/receipt_scanner/assets/LICENSE)
 
 ## Explore the implementation
 

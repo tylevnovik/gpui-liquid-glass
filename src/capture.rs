@@ -116,6 +116,22 @@ pub fn key(key: &'static str, w: &mut gpui_kit::Window, cx: &mut App) -> anyhow:
     Ok(())
 }
 
+/// Dispatch one platform file drag event without touching the OS cursor.
+/// Send Entered, optional Pending events, then Submit or Exited. Each call
+/// gets its own update so deferred listeners run between events.
+pub fn file_drop(
+    window: gpui_kit::AnyWindowHandle,
+    event: gpui_kit::FileDropEvent,
+    cx: &mut gpui_kit::AsyncApp,
+) -> anyhow::Result<()> {
+    cx.update(|cx| {
+        window.update(cx, |_, w, cx| {
+            w.dispatch_event(gpui_kit::PlatformInput::FileDrop(event), cx);
+            w.draw(cx).clear(cx);
+        })
+    })
+}
+
 /// Resize a native window without closing it. A hidden D3D surface can start
 /// as a single pixel, so wait for its real client size before reading pixels.
 pub async fn resize(
@@ -190,9 +206,18 @@ pub async fn save_window(
     path: std::path::PathBuf,
     cx: &mut gpui_kit::AsyncApp,
 ) -> anyhow::Result<()> {
+    snapshot(window, path, crate::WindowConfig::default(), cx).await
+}
+
+pub(crate) async fn snapshot(
+    window: gpui_kit::AnyWindowHandle,
+    path: std::path::PathBuf,
+    config: crate::WindowConfig,
+    cx: &mut gpui_kit::AsyncApp,
+) -> anyhow::Result<()> {
     let dims = match std::env::var("GLASS_SNAPSHOT_SIZE") {
         Ok(value) => dimensions(&value)?,
-        Err(_) => (1060., 720.),
+        Err(_) => config.dimensions().0,
     };
     save_window_at(window, path, dims, cx).await
 }
@@ -245,25 +270,32 @@ pub fn run<V: gpui_kit::Render + 'static>(
     ) -> anyhow::Result<()>
     + 'static,
 ) {
-    use gpui_kit::{AppContext as _, WindowOptions, component::Root, px, rgba, size};
+    run_with_config(settings, crate::WindowConfig::default(), make, exercise);
+}
+
+/// Run a hidden replay with the same window chrome and bounds as the application.
+pub fn run_with_config<V: gpui_kit::Render + 'static>(
+    settings: crate::Settings,
+    config: crate::WindowConfig,
+    make: impl FnOnce(&mut gpui_kit::Window, &mut gpui_kit::Context<V>) -> V + 'static,
+    exercise: impl AsyncFnOnce(
+        gpui_kit::AnyWindowHandle,
+        gpui_kit::Entity<V>,
+        &mut gpui_kit::AsyncApp,
+    ) -> anyhow::Result<()>
+    + 'static,
+) {
+    use gpui_kit::{AppContext as _, component::Root, rgba};
     gpui_kit::application()
         .with_assets(gpui_kit::assets::AllAssets)
         .run(move |cx| {
             gpui_kit::init(cx);
             cx.set_global(Preview::default());
-            let pending = cx.open_window(
-                WindowOptions {
-                    show: false,
-                    focus: false,
-                    window_min_size: Some(size(px(720.), px(500.))),
-                    ..Default::default()
-                },
-                move |w, cx| {
-                    crate::appearance::install(w, cx, settings);
-                    let view = cx.new(|cx| make(w, cx));
-                    cx.new(|cx| Root::new(view, w, cx).bg(rgba(0)))
-                },
-            );
+            let pending = cx.open_window(config.options("", false, cx), move |w, cx| {
+                crate::appearance::install(w, cx, settings);
+                let view = cx.new(|cx| make(w, cx));
+                cx.new(|cx| Root::new(view, w, cx).bg(rgba(0)))
+            });
             cx.spawn(async move |cx| {
                 let result = async {
                     let handle = pending.await?;
@@ -272,7 +304,7 @@ pub fn run<V: gpui_kit::Render + 'static>(
                             root.view().clone().downcast::<V>().expect("capture root")
                         })
                     })?;
-                    resize(handle.into(), (1060., 720.), cx).await?;
+                    resize(handle.into(), config.dimensions().0, cx).await?;
                     exercise(handle.into(), view, cx).await
                 }
                 .await;

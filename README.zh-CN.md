@@ -45,6 +45,7 @@ cd gpui-liquid-glass
 cargo run --locked --release
 cargo run --locked --example quick_start
 cargo run --locked --example files -- .
+cargo run --release --locked --example receipt_scanner
 ```
 
 新项目可以用脚本创建，示例和依赖配置都会写入独立目录。
@@ -66,6 +67,17 @@ cargo run --manifest-path ../my-glass-app/Cargo.toml
 </picture>
 
 [浅色网格](docs/media/files-light.png) · [深色列表](docs/media/files-dark.png) · [原生窗口回放](examples/files/replay.rs)
+
+## 小窗口里的文件拖放
+
+[小票扫描示例](examples/receipt_scanner/README.md)把自定义标题栏、等宽图标标签和文件拖放区放进最小为 440 × 488 的窗口。点 **Try sample** 就能体验进度反馈、取消和重试。示例在本地模拟扫描结果，只检查所选文件的扩展名，不读取文件内容，也不会打开摄像头。
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/media/receipt-dark.png">
+  <img alt="小票扫描示例，海湾插画上方的玻璃面板包含照片、相机和手动输入三个标签" src="docs/media/receipt-light.png" width="100%">
+</picture>
+
+[白天](docs/media/receipt-light.png) · [夜晚](docs/media/receipt-dark.png) · [原生窗口回放](examples/receipt_scanner/replay.rs) · [插画许可](examples/receipt_scanner/assets/LICENSE)
 
 ## 阅读源码
 

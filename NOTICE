@@ -7,3 +7,6 @@ See vendor/gpui_renderer_d3d11/LICENSE-APACHE and the renderer README.
 
 The examples use icons from GPUI Kit Assets. The Lucide and Feather notices
 for these assets are reproduced in docs/LICENSE-LUCIDE.
+
+Receipt Scanner illustrations are distributed under the MIT license.
+See examples/receipt_scanner/assets/LICENSE.

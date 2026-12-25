@@ -179,6 +179,52 @@ impl Tabs {
         row().flex_shrink_0().child(group)
     }
 
+    /// A full-width segmented control with equally sized icon and label tabs.
+    /// Narrow cells truncate the visible text but retain its accessible name.
+    /// Uses the same gesture, keyboard and pending-selection logic as [Self::labels].
+    pub fn icon_labels<L: Into<SharedString>, C: 'static>(
+        id: &'static str,
+        p: Palette,
+        items: impl IntoIterator<Item = (gpui::assets::IconName, L, bool, C)>,
+        waiting: bool,
+        choose: impl Fn(&C, &mut Window, &mut App) + 'static,
+    ) -> Self {
+        let mut group = Self::new(
+            id,
+            row()
+                .w_full()
+                .p(px(4.))
+                .rounded(p.radius(9., 22.))
+                .bg(p.shade(if p.dark { 26 } else { 16 })),
+        );
+        group.waiting = waiting;
+        let choose = Rc::new(choose);
+        for (index, (glyph, label, selected, command)) in items.into_iter().enumerate() {
+            let label = label.into();
+            let apply = choose.clone();
+            group.item(
+                selected,
+                row()
+                    .id(("segment", index))
+                    .aria_label(label.clone())
+                    .flex_1()
+                    .min_w_0()
+                    .h(px(35.))
+                    .px(px(6.))
+                    .gap(px(7.))
+                    .justify_center()
+                    .child(icon(glyph, 16., if selected { p.blue } else { p.muted }))
+                    .child(
+                        text(label, 13.5, if selected { p.ink } else { p.muted })
+                            .font_weight(FontWeight::MEDIUM)
+                            .truncate(),
+                    ),
+                move |_, w, cx| apply(&command, w, cx),
+            );
+        }
+        group
+    }
+
     pub fn tinted(mut self) -> Self {
         self.surface = Selection::Tinted;
         self
