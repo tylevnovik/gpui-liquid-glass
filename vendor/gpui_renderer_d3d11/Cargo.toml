@@ -28,6 +28,9 @@ repository = "https://github.com/zed-industries/gpui"
 resolver = "2"
 
 [features]
+# Identify this shader contract to Cargo, including the build-script cache.
+# Other 0.3.0 renderers can share a target directory but not these .cso files.
+liquid-glass = []
 test-support = [
     "gpui/test-support",
     "dep:image",

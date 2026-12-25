@@ -1,5 +1,6 @@
 //! One measured thumb per selection group. The lens bends the track below
 //! the labels so even small glyphs and chart keys stay sharp while dragging.
+pub(crate) mod scrubber;
 mod slider;
 pub use slider::Slider;
 

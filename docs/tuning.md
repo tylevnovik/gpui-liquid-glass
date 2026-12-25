@@ -49,6 +49,12 @@ The inspector adjusts a common profile. Each material has its own scale and boun
 
 **A skipped first row in the file browser.** Centring the first virtual row produced a clipped item. Starting at `ScrollStrategy::Top` and using nearest-item scrolling for keyboard movement kept the first and last entry reachable.
 
+**Text bleeding through autocomplete.** Reusing the document entrance fade briefly exposed the code behind an open suggestion list. Keep its text plane at full opacity. Move it six logical pixels away from the field over 210 ms, reversing the direction when the popup opens upwards. Inspect over text in both themes.
+
+**A rail that jumps on collapse.** Adding a fixed width allowance only in the expanded state moved the edge before the spring started. Weight the allowance by `WindowShell::label_opacity`. Use the same sampled width to size the canvas and hit targets.
+
+**Empty scroll probes.** GPUI puts child bounds on the tracked scroll handle. A regular children-prepaint listener receives an empty vector on those containers. Read the item bounds from the handle and add its offset once before dispatching an event.
+
 ## Repeat the observation
 
 Use the [verification commands](verification.md) before changing a constant. Save the same light, grid, dragged, menu and compact states on both revisions. Compare the rim, the centre, the caption baseline and the final resting position separately. Check the live foreground window at your display's usual scale and refresh rate.

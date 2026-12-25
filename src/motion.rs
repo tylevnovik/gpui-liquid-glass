@@ -1,7 +1,7 @@
 //! Motion is local to a window. GPUI owns the frame clock and the per-element springs.
 use gpui_kit::{
-    Animation, AnimationExt, App, Context, Div, ElementId, ScrollDelta, ScrollEvent, ScrollHandle,
-    SpringAnimation, SpringConfig, SpringState, Window, prelude::*, px,
+    Animation, AnimationExt, App, Context, Div, ElementId, Pixels, ScrollDelta, ScrollEvent,
+    ScrollHandle, SpringAnimation, SpringConfig, SpringState, Window, point, prelude::*, px,
 };
 use std::time::{Duration, Instant};
 
@@ -138,6 +138,19 @@ pub struct Glide(Option<Travel>);
 impl Glide {
     pub fn cancel(&mut self) {
         self.0 = None;
+    }
+
+    pub fn scroll_to(&mut self, handle: &ScrollHandle, y: Pixels, cx: &App) {
+        let current = handle.offset();
+        let target = y.clamp(-handle.max_offset().y, px(0.));
+        self.cancel();
+        if cx.reduce_motion() {
+            handle.set_offset(point(current.x, target));
+        } else if target != current.y {
+            let mut path = Travel::new(current.y.into(), now());
+            path.target = target.into();
+            self.0 = Some(path);
+        }
     }
 
     pub fn wheel<T: 'static>(

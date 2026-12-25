@@ -6,7 +6,7 @@ This directory is a source patch to [gpui_renderer_d3d11 0.3.0](https://crates.i
 
 | File | Purpose |
 | --- | --- |
-| [Cargo.toml](Cargo.toml) and [build.rs](build.rs) | Local unpublished package. The shader build tracks both added includes. A custom `GPUI_SHADERS_DIR` must hold shaders compiled from this revision. |
+| [Cargo.toml](Cargo.toml) and [build.rs](build.rs) | The `liquid-glass` feature identifies this renderer and its optical constant buffer to Cargo. It separates the shader build cache from other 0.3.0 patches. The shader build tracks both added includes. The build checks the FXC reflection data in `quad_ps.cso` for `glass_optics`. A custom `GPUI_SHADERS_DIR` must hold unstripped shaders compiled from this revision. |
 | [gpui_renderer_d3d11.rs](src/gpui_renderer_d3d11.rs) | Exports the new `glass` module. |
 | [glass.rs](src/glass.rs) | Material encoding, optical tuning, texture lifetime and bounded copies. |
 | [directx_renderer.rs](src/directx_renderer.rs) | Orders glass draws with previously painted content, unbinds the shader resource and rebuilds size-dependent resources when needed. |

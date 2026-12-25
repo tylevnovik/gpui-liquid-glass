@@ -3,7 +3,7 @@
 use super::*;
 use crate::motion::menu::Frame;
 
-pub(crate) fn shadow(p: Palette, f: Frame) -> Vec<BoxShadow> {
+pub fn shadow(p: Palette, f: Frame) -> Vec<BoxShadow> {
     let lift = (f.depth + f.speed.abs() * 0.22).min(1.12);
     let contact = if p.dark { 61. } else { 25. };
     let ambient = if p.dark { 105. } else { 36. };
@@ -23,14 +23,14 @@ pub(crate) fn shadow(p: Palette, f: Frame) -> Vec<BoxShadow> {
     ]
 }
 
-pub(crate) fn radius(f: Frame) -> Pixels {
+pub fn radius(f: Frame) -> Pixels {
     px(15.5 + f.depth * 6.5 + f.speed.abs() * 13.)
 }
 
 /// Painted after the returning caption, inside the bevel. Only the few
 /// frames where the caption is coming into focus need this extra pass.
 #[cfg(windows)]
-pub(crate) fn label_blur(softness: f32) -> Div {
+pub fn label_blur(softness: f32) -> Div {
     div()
         .absolute()
         .left(px(7.))
@@ -40,7 +40,7 @@ pub(crate) fn label_blur(softness: f32) -> Div {
         .bg(Glass::menu_label_blur(softness))
 }
 
-pub(crate) fn surface(p: Palette, f: Frame, pressure: f32) -> impl IntoElement {
+pub fn surface(p: Palette, f: Frame, pressure: f32) -> impl IntoElement {
     canvas(
         |_, _, _| (),
         move |bounds, _, w, _cx| {

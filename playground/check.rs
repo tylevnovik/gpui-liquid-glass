@@ -14,6 +14,7 @@ mod film;
 pub enum Capture {
     Snapshot(PathBuf),
     Verify(PathBuf),
+    Gallery(PathBuf),
     Film(PathBuf),
 }
 impl Capture {
@@ -26,6 +27,7 @@ impl Capture {
                 .expect("Pass an output directory after the option")
         };
         match command.as_deref().and_then(|s| s.to_str()) {
+            Some("--gallery") => Some(Self::Gallery(output())),
             Some("--verify") => Some(Self::Verify(output())),
             Some("--film") => Some(Self::Film(output())),
             _ => std::env::var_os("GLASS_SNAPSHOT").map(|p| Self::Snapshot(p.into())),
@@ -41,7 +43,9 @@ pub async fn run(
     if let Capture::Snapshot(path) = request {
         return capture::save_window_at(handle, path, (WIDTH, HEIGHT), cx).await;
     }
+    let gallery = matches!(request, Capture::Gallery(_));
     let (dir, movie) = match request {
+        Capture::Gallery(dir) => (dir, false),
         Capture::Verify(dir) => (dir, false),
         Capture::Film(dir) => (dir, true),
         _ => unreachable!(),
@@ -62,12 +66,31 @@ pub async fn run(
             driver.draw(0.2);
             if movie {
                 driver.film()
+            } else if gallery {
+                driver.gallery_frames(false)
             } else {
                 driver.verify()
             }
         })
     })??;
     if !movie {
+        // Each update is a real transaction. Input observers and IME
+        // submission events run between steps, as they do with a user.
+        for phase in 0..=11 {
+            cx.update(|cx| {
+                handle.update(cx, |_, w, cx| {
+                    let mut d = Driver {
+                        w,
+                        cx,
+                        view: &view,
+                        out: &dir,
+                        now: start + Duration::from_secs(140 + phase * 12),
+                    };
+                    d.draw(0.02);
+                    d.gallery_input(phase)
+                })
+            })??;
+        }
         capture::resize(handle, (880., 640.), cx).await?;
         cx.update(|cx| {
             handle.update(cx, |_, w, cx| {
@@ -76,9 +99,14 @@ pub async fn run(
                     cx,
                     view: &view,
                     out: &dir,
-                    now: start + Duration::from_secs(120),
+                    now: start + Duration::from_secs(320),
                 };
-                driver.compact()
+                if gallery {
+                    driver.draw(0.);
+                    driver.gallery_frames(true)
+                } else {
+                    driver.compact()
+                }
             })
         })??;
     }
@@ -90,22 +118,22 @@ pub async fn run(
 type At = Point<Pixels>;
 use glass::capture::Pointer as Action;
 
-struct Driver<'a> {
-    w: &'a mut Window,
-    cx: &'a mut App,
-    view: &'a Entity<Playground>,
+pub(crate) struct Driver<'a> {
+    pub(crate) w: &'a mut Window,
+    pub(crate) cx: &'a mut App,
+    pub(crate) view: &'a Entity<Playground>,
     out: &'a Path,
     now: Instant,
 }
 
 impl Driver<'_> {
-    fn draw(&mut self, seconds: f64) {
+    pub(crate) fn draw(&mut self, seconds: f64) {
         self.now += Duration::from_secs_f64(seconds);
         capture::set_frame_time(Some(self.now));
         self.w.refresh();
         self.w.draw(self.cx).clear(self.cx);
     }
-    fn rect(&self, id: &str, index: usize) -> Result<Bounds<Pixels>> {
+    pub(crate) fn rect(&self, id: &str, index: usize) -> Result<Bounds<Pixels>> {
         self.cx
             .global::<Preview>()
             .rects
@@ -113,20 +141,20 @@ impl Driver<'_> {
             .and_then(|b| b.get(index).copied())
             .with_context(|| format!("Missing control {id} at {index}"))
     }
-    fn at(&self, id: &str, index: usize) -> Result<At> {
+    pub(crate) fn at(&self, id: &str, index: usize) -> Result<At> {
         Ok(self.rect(id, index)?.center())
     }
-    fn on_rail(&self, id: &str, fraction: f32) -> Result<At> {
+    pub(crate) fn on_rail(&self, id: &str, fraction: f32) -> Result<At> {
         let b = self.rect(id, 0)?;
         Ok(point(
             b.left() + px(15.) + (b.size.width - px(30.)) * fraction,
             b.center().y,
         ))
     }
-    fn dispatch(&mut self, action: Action, position: At) {
+    pub(crate) fn dispatch(&mut self, action: Action, position: At) {
         action.dispatch(position, self.w, self.cx);
     }
-    fn key(&mut self, key: &'static str) -> Result<()> {
+    pub(crate) fn key(&mut self, key: &'static str) -> Result<()> {
         self.w.dispatch_event(
             PlatformInput::KeyDown(KeyDownEvent {
                 keystroke: Keystroke::parse(key)?,
@@ -145,18 +173,18 @@ impl Driver<'_> {
         self.draw(0.016);
         Ok(())
     }
-    fn click(&mut self, at: At) {
+    pub(crate) fn click(&mut self, at: At) {
         for action in [Action::Move, Action::Down, Action::Up] {
             self.dispatch(action, at);
             self.draw(0.018);
         }
     }
-    fn settle(&mut self) {
+    pub(crate) fn settle(&mut self) {
         for _ in 0..8 {
             self.draw(0.15);
         }
     }
-    fn save(&self, name: &str) -> Result<()> {
+    pub(crate) fn save(&self, name: &str) -> Result<()> {
         let frame = self.w.render_to_image()?;
         ensure!(
             frame.width() > 600 && frame.height() > 400,

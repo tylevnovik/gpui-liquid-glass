@@ -3,18 +3,37 @@
 //! select the patched D3D11 renderer; see the integration guide.
 pub use gpui_kit as gpui;
 pub mod appearance;
+pub mod autocomplete;
+pub use autocomplete::{Autocomplete, Suggestion, SuggestionAction, Suggestions};
 #[cfg(feature = "capture")]
 pub mod capture;
+pub mod chart;
 pub mod components;
+pub use chart::{Chart, ChartKind, HeatCell, HeatMap, Series};
 pub mod dialog;
+pub mod document;
+pub use components::empty as empty_state;
+pub use document::{Form, MetricCard};
+pub mod graph;
+pub use graph::GraphView;
 pub mod motion;
 pub mod notice;
+pub mod pagination;
+pub mod shell;
+pub mod split;
 pub mod surfaces;
+pub use pagination::{PageAction, Pagination};
+pub use shell::WindowShell;
+pub use split::{Pane, SplitView};
+pub mod table;
+pub use table::DataTable;
 pub mod tabs;
+pub mod timeline;
 pub mod tuning;
+pub use timeline::Timeline;
 
 pub use appearance::{Mode, Motion, Settings, Surface};
-pub use components::picker::{Button as Picker, Choice, Style as PickerStyle};
+pub use components::picker::{Button as Picker, Choice, Style as PickerStyle, action_menu};
 pub use components::{Glass, Palette, button, tool};
 pub use dialog::{Dialog, Question};
 pub use notice::{Notice, Placement};

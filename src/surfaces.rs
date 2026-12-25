@@ -60,27 +60,10 @@ pub fn navigation<T: 'static>(
     let select = std::rc::Rc::new(select);
     let mut rail = Tabs::new(id, col().w_full().gap(px(3.))).vertical();
     for (i, (glyph, label, active, action)) in items.into_iter().enumerate() {
-        let color = if active { p.blue } else { p.ink };
         let select = select.clone();
         rail.item(
             active,
-            row()
-                .id(("entry", i))
-                .aria_label(label)
-                .w_full()
-                .h(px(metrics::ROW))
-                .gap(px(9.))
-                .px(px(11.))
-                .child(icon(glyph, 17., color))
-                .child(
-                    text(label, 13.5, color)
-                        .font_weight(if active {
-                            FontWeight::SEMIBOLD
-                        } else {
-                            FontWeight::NORMAL
-                        })
-                        .truncate(),
-                ),
+            crate::WindowShell::entry(("entry", i), p, glyph, label, active, 1.),
             move |_, w, cx| select(&action, w, cx),
         );
     }

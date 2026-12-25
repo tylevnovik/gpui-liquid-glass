@@ -180,6 +180,9 @@ impl Driver<'_> {
             self.view.read(self.cx).page == Page::Controls,
             "Controls page missing"
         );
+        self.gallery_frames(false)?;
+        self.click(self.at("view", 1)?);
+        self.settle();
         self.save("controls")?;
         let card = self.rect("preset-card", 0)?;
         self.click(self.at("picker", 0)?);
@@ -244,6 +247,7 @@ impl Driver<'_> {
         self.click(self.at("view", 1)?);
         self.settle();
         self.save("compact-controls")?;
+        self.gallery_frames(true)?;
         Ok(())
     }
 }

@@ -1,4 +1,4 @@
-//! A native optical bench. Both views use the library as a normal client.
+//! A native optical bench. All views use the library as a normal client.
 #![cfg_attr(
     all(windows, not(debug_assertions), not(feature = "capture")),
     windows_subsystem = "windows"
@@ -20,6 +20,7 @@ use gpui_liquid_glass::{
 
 #[cfg(feature = "capture")]
 mod check;
+mod gallery;
 mod inspector;
 mod presets;
 mod stage;
@@ -32,10 +33,12 @@ const HEIGHT: f32 = 800.;
 enum Page {
     Lens,
     Controls,
+    Components,
 }
 
 struct Playground {
     page: Page,
+    gallery: Entity<gallery::Gallery>,
     stage: stage::Stage,
     light: Light,
     presets: presets::Presets,
@@ -57,6 +60,7 @@ impl Playground {
         .detach();
         Self {
             page: Page::Lens,
+            gallery: cx.new(|cx| gallery::Gallery::new(w, cx)),
             stage: stage::Stage::new(cx),
             light: Light::default(),
             presets: presets::Presets::new(w, cx),
@@ -74,9 +78,19 @@ impl Playground {
             [
                 ("Lens", self.page == Page::Lens, Page::Lens),
                 ("Controls", self.page == Page::Controls, Page::Controls),
+                (
+                    "Components",
+                    self.page == Page::Components,
+                    Page::Components,
+                ),
             ],
             false,
-            cx.listener(|this, &page: &Page, _, cx| {
+            cx.listener(|this, &page: &Page, w, cx| {
+                if this.page != page {
+                    this.gallery
+                        .update(cx, |g, cx| g.activate(page == Page::Components, w, cx));
+                    this.light.point_to(None, cx);
+                }
                 this.stage.release(None);
                 this.page = page;
                 cx.notify();
@@ -165,7 +179,7 @@ impl Render for Playground {
             .on_mouse_move(cx.listener(|this, e: &MouseMoveEvent, _, cx| {
                 if this.page == Page::Controls {
                     this.light.point_to(Some(e.position), cx);
-                } else {
+                } else if this.page == Page::Lens {
                     this.stage.follow(e);
                     cx.notify();
                 }
@@ -204,17 +218,30 @@ impl Render for Playground {
                     .child(self.light.backdrop(p, lamp))
                     .child(self.presets_view(area, p, lamp, cx));
             }
+            Page::Components => {
+                root = root.child(
+                    div()
+                        .absolute()
+                        .top(px(68.))
+                        .bottom_0()
+                        .left_0()
+                        .right_0()
+                        .child(self.gallery.clone()),
+                );
+            }
         }
-        let inspector = self.inspector(width, tall, p, cx);
         root = root
-            .child(
-                div()
-                    .absolute()
-                    .top(px(68.))
-                    .bottom(px(margin))
-                    .right(px(margin))
-                    .child(inspector),
-            )
+            .when(self.page != Page::Components, |el| {
+                let inspector = self.inspector(width, tall, p, cx);
+                el.child(
+                    div()
+                        .absolute()
+                        .top(px(68.))
+                        .bottom(px(margin))
+                        .right(px(margin))
+                        .child(inspector),
+                )
+            })
             .child(
                 div()
                     .absolute()

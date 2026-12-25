@@ -54,6 +54,7 @@ fn main() {
         #[cfg(not(windows))]
         if debug_assertions {
             write_placeholder_shaders(&out_dir);
+            return;
         } else {
             panic!(
                 "Release builds for Windows compile shaders with fxc.exe, which only runs on Windows. \
@@ -62,6 +63,16 @@ fn main() {
             );
         }
     }
+
+    // GPUI Liquid Glass: FXC includes the global buffer layout in the DXBC
+    // reflection data. A plain GPUI or older material shader can still draw
+    // the window while silently ignoring every optical control.
+    let quad = fs::read(out_dir.join("quad_ps.cso")).expect("read quad pixel shader");
+    let optics = b"glass_optics\0";
+    assert!(
+        quad.starts_with(b"DXBC") && quad.windows(optics.len()).any(|bytes| bytes == optics),
+        "The quad shader lacks the Liquid Glass optical buffer. Rebuild the shaders from this revision or unset GPUI_SHADERS_DIR."
+    );
 }
 
 fn copy_precompiled_shaders(shaders_dir: &Path, out_dir: &Path) {

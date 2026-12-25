@@ -58,19 +58,42 @@ impl Light {
     }
 }
 impl Light {
+    /// Track the first child of a custom card host for edge reflection.
+    pub fn track(&self, host: Div) -> Div {
+        self.track_with(host, |_, _| {})
+    }
+    /// A host has one prepaint listener. Keep instrumentation in the same
+    /// callback as the bounds measurement so it cannot replace that listener.
+    pub fn track_with(
+        &self,
+        host: Div,
+        observe: impl Fn(&[Bounds<Pixels>], &mut App) + 'static,
+    ) -> Div {
+        let card = self.card.clone();
+        host.on_children_prepainted(move |boxes, _, cx| {
+            observe(&boxes, cx);
+            if let Some(bounds) = boxes.first() {
+                card.set(*bounds);
+            }
+        })
+    }
+    /// Style a custom card and use track on its outer host so the moving
+    /// edge and the background cutoff share the exact same geometry.
+    pub fn surface(card: Div, p: Palette, lamp: [f32; 2]) -> Div {
+        card.rounded(px(34.))
+            .shadow(vec![
+                BoxShadow::new(
+                    px(0.),
+                    px(14.),
+                    tint(0x112344, if p.dark { 90 } else { 33 }).into(),
+                )
+                .blur_radius(px(55.)),
+                BoxShadow::new(px(0.), px(1.), tint(0x162447, 22).into()).blur_radius(px(5.)),
+            ])
+            .bg(p.lit(Glass::SignIn, lamp, p.sheet_fill()))
+    }
     /// Mark the card that occludes the diffuse light and catches the specular rim.
     pub fn panel(&self, p: Palette, lamp: [f32; 2], contents: impl IntoElement) -> Div {
-        let card = self.card.clone();
-        col()
-            .relative()
-            .rounded(px(34.))
-            .shadow(p.floating_shadow(true))
-            .bg(p.lit(Glass::SignIn, lamp, p.sheet_fill()))
-            .child(contents)
-            .on_children_prepainted(move |boxes, _, _| {
-                if let Some(bounds) = boxes.first() {
-                    card.set(*bounds);
-                }
-            })
+        self.track(Self::surface(col().relative(), p, lamp).child(contents))
     }
 }

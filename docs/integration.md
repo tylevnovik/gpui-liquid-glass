@@ -56,6 +56,14 @@ fn main() {
 
 Use `cargo tree -i gpui_renderer_d3d11` to verify that the platform and the library both resolve to the same patched 0.3.0 directory. Missing `glass` imports usually mean that Cargo selected the registry renderer. Check the root patch before updating a lock file.
 
+## Add an application component
+
+The [gallery](gallery.md) is a separate binary. It uses the same imports, inputs and callback signatures available to an outside crate. Start with [the gallery root](../playground/gallery.rs) to see the state lifetime and [the navigation example](../playground/gallery/data.rs) for scroll ownership. Keep domain objects and asynchronous fetches in the application. `WindowShell` supplies the caption row, sidebar geometry and animated navigation entries. Compose these with `surfaces::sidebar`, `Tabs` and `Pane`.
+
+The library requires the renderer’s `liquid-glass` feature. If Cargo reports a missing feature, check the patch path in the application root. This also keeps the shader cache separate from older 0.3.0 renderer builds sharing a target directory.
+
+The optional `serde` feature adds lowercase serialization for `Mode`, `Surface` and `Motion`. It never writes preference files. Use `components::Labels` to supply localized caption, confirmation and notice labels. For pagination, select `pagination::Language` and pass a localized item name to `Pagination::language`. The `capture` feature is independent. Exclude it from a distributed binary.
+
 ## Custom windows
 
 The default `run` helper initializes GPUI Kit, registers the bundled icon catalog, hosts a single view in `Root` and installs Windows appearance preferences. For custom caption controls, see [the Playground entry point](../playground/main.rs). Initialize GPUI Kit, register `AllAssets` and call `appearance::install` when the first window is ready. The application owns its root, focus, resize handling and shutdown.

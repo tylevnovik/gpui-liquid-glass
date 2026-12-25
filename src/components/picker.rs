@@ -23,6 +23,20 @@ struct Layer {
     intensity: f32,
 }
 
+/// An action menu does not store a selection. Even repeated invocations
+/// of the same command are dispatched, exactly once per confirmation.
+pub fn action_menu<A: Clone + 'static>(
+    id: impl Into<SharedString>,
+    caption: impl Into<String>,
+    mut actions: Vec<Choice<A>>,
+    run: impl Fn(&A, &mut Window, &mut App) + 'static,
+) -> Button<A> {
+    for a in &mut actions {
+        a.selected = false;
+    }
+    Button::new(id, caption, actions, run).style(Style::Commands)
+}
+
 pub struct Choice<A> {
     label: String,
     heading: bool,
@@ -32,6 +46,9 @@ pub struct Choice<A> {
 }
 
 impl<A> Choice<A> {
+    pub fn command(label: impl Into<String>, action: A) -> Self {
+        Self::new(label, false, action)
+    }
     pub fn heading(label: impl Into<String>) -> Self {
         Self {
             heading: true,
@@ -156,21 +173,45 @@ pub enum Style {
     Caption,
     /// Use a palette icon in the title bar.
     Appearance,
+    /// A menu of actions with a stable caption and no checkmarks.
+    Commands,
 }
+type OnOpen = Rc<dyn Fn(&mut Window, &mut App)>;
 type Change<A> = Rc<dyn Fn(&A, &mut Window, &mut App)>;
 
 #[derive(gpui::IntoElement)]
 pub struct Button<A: Clone + 'static> {
     id: SharedString,
     kind: Style,
+    #[cfg(feature = "capture")]
+    probe: Option<SharedString>,
     caption: String,
     choices: Rc<Vec<Choice<A>>>,
     top_inset: f32,
     scroll: ScrollHandle,
+    opening: Option<OnOpen>,
     change: Change<A>,
 }
 
 impl<A: Clone + 'static> Button<A> {
+    /// Called before measuring a fresh menu. Useful for stopping parent inertia.
+    pub fn on_open(mut self, f: impl Fn(&mut Window, &mut App) + 'static) -> Self {
+        self.opening = Some(Rc::new(f));
+        self
+    }
+    /// Override the id used by the optional capture driver.
+    pub fn probe(self, _name: impl Into<SharedString>) -> Self {
+        #[cfg(feature = "capture")]
+        {
+            let mut this = self;
+            this.probe = Some(_name.into());
+            this
+        }
+        #[cfg(not(feature = "capture"))]
+        {
+            self
+        }
+    }
     pub fn style(mut self, style: Style) -> Self {
         self.kind = style;
         self
@@ -199,6 +240,9 @@ impl<A: Clone + 'static> Button<A> {
         Self {
             id: id.into(),
             kind: Style::Start,
+            opening: None,
+            #[cfg(feature = "capture")]
+            probe: None,
             caption: caption.into(),
             choices: Rc::new(choices),
             top_inset: 0.,
@@ -214,6 +258,7 @@ struct Menu<A> {
     scroll: ScrollHandle,
     choices: Rc<Vec<Choice<A>>>,
     top_inset: f32,
+    opening: Option<OnOpen>,
     change: Change<A>,
 }
 
@@ -222,11 +267,14 @@ impl<A: Clone + 'static> Menu<A> {
         if !open {
             return self.state.update(cx, State::close);
         }
+        if self.state.read(cx).opened.is_some() {
+            return;
+        }
+        if let Some(opening) = &self.opening {
+            opening(w, cx);
+        }
         let glass = Palette::get(cx).glass;
         self.state.update(cx, |s, cx| {
-            if s.opened.is_some() {
-                return;
-            }
             s.focus.focus(w, cx);
             s.opened = Some(self.scroll.offset());
             s.pivot = self
@@ -480,14 +528,7 @@ impl<A: Clone + 'static> Menu<A> {
             // GPUI stores tracked child rectangles on the scroll handle.
             let handle = scroll.clone();
             list.on_children_prepainted(move |_, _, cx| {
-                let options: Vec<_> = (0..handle.children_count())
-                    .filter_map(|i| handle.bounds_for_item(i))
-                    .map(|mut r| {
-                        r.origin += handle.offset();
-                        r
-                    })
-                    .collect();
-                crate::capture::record("sheet-options", &options, cx);
+                crate::capture::record_scroll("sheet-options", &handle, cx);
             })
         };
         div()
@@ -763,7 +804,15 @@ impl<A: Clone + 'static> Button<A> {
                 )
             })
             .when(!disabled, |d| {
-                d.child(icon(Glyph::ChevronsUpDown, 13., p.muted))
+                d.child(icon(
+                    if self.kind == Style::Commands {
+                        Glyph::ChevronDown
+                    } else {
+                        Glyph::ChevronsUpDown
+                    },
+                    13.,
+                    p.muted,
+                ))
             })
     }
 }
@@ -822,13 +871,15 @@ impl<A: Clone + 'static> RenderOnce for Button<A> {
         } else {
             format!("{name}  {hint}")
         };
-        let disabled = self.choices.len() < 2 || !self.choices.iter().any(|c| c.action.is_some());
+        let disabled = (self.kind != Style::Commands && self.choices.len() < 2)
+            || !self.choices.iter().any(|c| c.action.is_some());
         let menu = Menu {
             state: state.clone(),
             scroll: self.scroll.clone(),
             choices: self.choices.clone(),
             top_inset: self.top_inset,
             change: self.change.clone(),
+            opening: self.opening.clone(),
         };
         let toggle = menu.clone();
         let press = menu.clone();
@@ -843,7 +894,7 @@ impl<A: Clone + 'static> RenderOnce for Button<A> {
             .flex_shrink_0()
             .rounded(p.radius(5., 16.))
             .when(self.kind == Style::Appearance && !open, |d| {
-                d.tooltip(|w, cx| Tooltip::new("Appearance, materials and motion").build(w, cx))
+                d.tooltip(|w, cx| Tooltip::new(Labels::get(cx).appearance).build(w, cx))
             })
             .when(!disabled && !replaced, |d| {
                 d.cursor_pointer()
@@ -901,18 +952,22 @@ impl<A: Clone + 'static> RenderOnce for Button<A> {
                     .when(replaced, |d| d.opacity(0.)),
             );
         #[cfg(feature = "capture")]
-        let kind = match self.kind {
-            Style::Start => "picker",
-            Style::End => "picker-end",
-            Style::Caption => "picker-caption",
-            Style::Appearance => "picker-appearance",
-        };
+        let kind = self.probe.clone().unwrap_or_else(|| {
+            match self.kind {
+                Style::Start => "picker",
+                Style::End => "picker-end",
+                Style::Caption => "picker-caption",
+                Style::Appearance => "picker-appearance",
+                Style::Commands => return self.id.clone(),
+            }
+            .into()
+        });
         let trigger = div()
             .child(trigger)
             .on_children_prepainted(move |bounds, _, _cx| {
                 anchor.set(bounds[0]);
                 #[cfg(feature = "capture")]
-                crate::capture::record(kind, &bounds, _cx);
+                crate::capture::record(&kind, &bounds, _cx);
             });
         let mut popup = Popup::new("popup", trigger).flex_shrink_0();
         if let Some(layer) = layer {

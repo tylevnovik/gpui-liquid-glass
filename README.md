@@ -2,14 +2,14 @@
 
 **An Apple Liquid Glass–inspired design system for native Windows applications, built with Rust and GPUI.**
 
-[简体中文](README.zh-CN.md) · [Download for Windows x64](https://github.com/tylevnovik/gpui-liquid-glass/releases/download/v0.1.0/gpui-liquid-glass-v0.1.0-windows-x86_64.zip) · [Run the Playground](#run-the-playground) · [Build an app](docs/integration.md) · [Components](docs/components.md) · [Agent guide](AGENTS.md)
+[简体中文](README.zh-CN.md) · [Windows x64 · v0.1.0](https://github.com/tylevnovik/gpui-liquid-glass/releases/download/v0.1.0/gpui-liquid-glass-v0.1.0-windows-x86_64.zip) · [Run the Playground](#run-the-playground) · [Build an app](docs/integration.md) · [Components](docs/components.md) · [Agent guide](AGENTS.md)
 
 <picture>
   <source media="(prefers-reduced-motion: reduce)" srcset="docs/media/playground.png">
   <img alt="A glass lens magnifies the live type underneath it and rebounds after release. The inspector exposes six optical and spring controls." src="docs/media/lens.webp" width="100%">
 </picture>
 
-[Watch the 19-second demo](docs/media/playground.mp4) · [Still image](docs/media/playground.png) · [How it was recorded](docs/verification.md#reproduce-the-readme-film)
+[Watch the 30-second demo](docs/media/playground.mp4) · [Still image](docs/media/playground.png) · [How it was recorded](docs/verification.md#reproduce-the-readme-film)
 
 Drag the lens across a letter. Switch to the grid, turn refraction down to zero, then bring it back. The same-window Direct3D 11 renderer samples the pixels that have already been drawn. The type under the lens bends. Labels painted above it stay sharp.
 
@@ -17,7 +17,7 @@ This is an independent implementation for Windows. It uses its own shaders and s
 
 ## Run the Playground
 
-**Portable build** · [Download the ZIP](https://github.com/tylevnovik/gpui-liquid-glass/releases/download/v0.1.0/gpui-liquid-glass-v0.1.0-windows-x86_64.zip) and compare its [SHA-256](https://github.com/tylevnovik/gpui-liquid-glass/releases/download/v0.1.0/gpui-liquid-glass-v0.1.0-windows-x86_64.zip.sha256). Extract the folder and open `glass-playground.exe`. It also contains `files.exe` and `quick_start.exe`. No toolchain is needed. The portable executables are unsigned.
+**Portable build · v0.1.0** · [Download the ZIP](https://github.com/tylevnovik/gpui-liquid-glass/releases/download/v0.1.0/gpui-liquid-glass-v0.1.0-windows-x86_64.zip) and compare its [SHA-256](https://github.com/tylevnovik/gpui-liquid-glass/releases/download/v0.1.0/gpui-liquid-glass-v0.1.0-windows-x86_64.zip.sha256). Extract the folder and open `glass-playground.exe`. It also contains `files.exe` and `quick_start.exe`. No toolchain is needed. The portable executables are unsigned. The v0.1.0 binaries predate the Components tab. Build the 0.2.0 checkout to try the gallery.
 
 **From source** · Use Windows x64, Rust stable for MSVC, Visual Studio C++ Build Tools and a Windows SDK with `fxc.exe`. Run these commands from PowerShell.
 
@@ -30,6 +30,9 @@ cargo run --locked --release
 - **Lens** lets you drag a circle, tile or capsule over four backgrounds. Press and reverse direction to see the surface deform. Release to let it settle.
 - **Inspector** changes refraction, blur radius, highlights, dispersion, stiffness and damping in real time. **Copy Rust** exports the six values as an application-ready `Tuning` expression.
 - **Controls** lets you try the anchored picker, compare four presets, save a new one for the session, change appearance and switch to solid surfaces.
+- **Components** opens [12 interactive examples](docs/gallery.md). Filter the sidebar with **Ctrl+F**, drag to preview a page, sort and expand a table, or follow a connection on the graph. Each example has a reset action and a short Rust snippet.
+
+![Components gallery displaying a grouped bar chart](docs/media/components.png)
 
 The app respects Windows animation and transparency settings by default. If the lens snaps into place, turn on **Animate** to try the springs. High contrast or disabled transparency can select solid controls.
 
@@ -67,6 +70,7 @@ A coding agent with no previous conversation received the library, a quick examp
 | Rendering | [Renderer patch](vendor/gpui_renderer_d3d11/README.md) · [Surface shaders](vendor/gpui_renderer_d3d11/src/glass.hlsl) · [Free lens](vendor/gpui_renderer_d3d11/src/loupe.hlsl) |
 | Motion | [Deformable selection](src/motion/liquid.rs) · [Menu springs](src/motion/menu.rs) · [Tuning notes and failed experiments](docs/tuning.md) |
 | Components | [Recipes](docs/components.md) · [Buttons and palette](src/components.rs) · [Rails and switches](src/tabs.rs) · [Picker](src/components/picker.rs) |
+| Application components | [Interactive gallery](docs/gallery.md) · [Tables](src/table.rs) · [Pagination](src/pagination.rs) · [Charts](src/chart.rs) · [Graph view](src/graph.rs) · [Shell](src/shell.rs) |
 | Design | [Spacing, materials and motion](docs/design.md) · [Appearance](src/appearance.rs) · [Session presets](playground/presets.rs) |
 | Development | [AGENTS.md](AGENTS.md) · [Native checks and recording](docs/verification.md) · [Integration](docs/integration.md) |
 

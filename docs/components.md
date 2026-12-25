@@ -2,6 +2,8 @@
 
 The public crate is `gpui_liquid_glass`. [Quick start](../examples/quick_start.rs) is the smallest runnable window. The callback owner holds the model and calls `cx.notify()` after a change.
 
+See [the interactive gallery](gallery.md) for pagination, split panes, autocomplete, data tables, metric cards, command menus, timelines, charts, graphs, forms, empty states and native window layout. Every row there links the public type to the client that uses it.
+
 | Need | Entry point | State and behavior |
 | --- | --- | --- |
 | A host window | `run(title, Settings::default(), make)` | Installs GPUI Kit, embedded icons, a Root and appearance. |

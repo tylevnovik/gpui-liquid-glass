@@ -2,20 +2,20 @@
 
 用 Rust 和 GPUI 为 Windows 原生应用实现的一套液态玻璃设计系统。灵感来自 Apple Liquid Glass，光学模型、控件和弹簧参数由本项目独立实现。
 
-[English](README.md) · [下载 Windows x64 便携包](https://github.com/tylevnovik/gpui-liquid-glass/releases/download/v0.1.0/gpui-liquid-glass-v0.1.0-windows-x86_64.zip) · [组件用法](docs/components.md) · [Agent 开发指南](AGENTS.md)
+[English](README.md) · [Windows x64 便携包 · v0.1.0](https://github.com/tylevnovik/gpui-liquid-glass/releases/download/v0.1.0/gpui-liquid-glass-v0.1.0-windows-x86_64.zip) · [组件用法](docs/components.md) · [Agent 开发指南](AGENTS.md)
 
 <picture>
   <source media="(prefers-reduced-motion: reduce)" srcset="docs/media/playground.png">
   <img alt="拖动玻璃镜片时，下面的文字产生折射，松手后镜片形变并弹回原位" src="docs/media/lens.webp" width="100%">
 </picture>
 
-[观看 19 秒原生演示](docs/media/playground.mp4) · [查看静态画面](docs/media/playground.png) · [了解录制方式](docs/verification.md#reproduce-the-readme-film)
+[观看 30 秒原生演示](docs/media/playground.mp4) · [查看静态画面](docs/media/playground.png) · [了解录制方式](docs/verification.md#reproduce-the-readme-film)
 
 按住镜片，让它慢慢经过一个字母，再快速反向拖动。切到底部的网格，把折射调到零再调回来。Direct3D 11 渲染器在同一个窗口内采样已经画好的像素。玻璃下面的内容会弯折，最后绘制的按钮文字仍然清晰。
 
 ## 直接运行
 
-[下载 ZIP](https://github.com/tylevnovik/gpui-liquid-glass/releases/download/v0.1.0/gpui-liquid-glass-v0.1.0-windows-x86_64.zip)，用 [SHA-256 文件](https://github.com/tylevnovik/gpui-liquid-glass/releases/download/v0.1.0/gpui-liquid-glass-v0.1.0-windows-x86_64.zip.sha256)核对压缩包，解压后直接运行。程序未做 Windows 代码签名，无需安装 Rust、登录账号或配置后端。
+[下载 v0.1.0 ZIP](https://github.com/tylevnovik/gpui-liquid-glass/releases/download/v0.1.0/gpui-liquid-glass-v0.1.0-windows-x86_64.zip)，用 [SHA-256 文件](https://github.com/tylevnovik/gpui-liquid-glass/releases/download/v0.1.0/gpui-liquid-glass-v0.1.0-windows-x86_64.zip.sha256)核对压缩包，解压后直接运行。程序未做 Windows 代码签名，无需安装 Rust、登录账号或配置后端。
 
 | 程序 | 可以体验什么 |
 | --- | --- |
@@ -24,6 +24,16 @@
 | `quick_start.exe` | 一个窗口的最小示例。先预览背景，再点 **Apply** 应用。 |
 
 默认跟随 Windows 动画与透明度设置。若松手时直接归位，在右侧打开 **Animate** 体验回弹。高对比度或系统关闭透明效果时会使用实色控件。进入 **Controls** 可以试用四种预设、切换外观，也可以暂存本次会话的参数。
+
+## 在 Components 里试用 12 类组件
+
+0.2.0 源码版新增 **Components**。上面的 v0.1.0 便携包只含最初的 Lens 和 Controls。使用下面的命令启动新版 Playground，按 **Ctrl+F** 搜索组件。每个例子都可以重置，**Copy Rust** 复制当前用法。[组件索引](docs/gallery.md)链接到完整的事件处理代码。
+
+- **导航与输入**　在 Pagination 里点 Jump，输入全角 `１２` 再按 ↑ 和回车。试试拖到另一页、按 Esc 取消。Autocomplete 可以输入 Japan，选中 Osaka 后点标签移除。Form 有校验，Action menu 允许连续执行同一条命令。
+- **信息组织**　在 Data table 展开一行后切换列组。Split view 的两栏可以独立滚动。Window shell 能收起真实侧栏、搜索收藏并返回上层。Empty state 提供三种可操作的空状态。
+- **图形与数据**　在 Charts 切换折线、分组柱和热力图。Graph view 支持悬停查看连线、按方向键移动和回车选点。Metric cards 可以改变统计周期，Timeline 可以展开事件并倒序查看。
+
+![可交互的分组柱状图与当前 Rust 用法](docs/media/components.png)
 
 ## 从源码开发
 

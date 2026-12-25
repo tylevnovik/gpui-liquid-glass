@@ -150,6 +150,14 @@ impl Palette {
         let _ = (role, light);
         fallback.into()
     }
+    pub fn signed_color(&self, value: Option<f64>) -> u32 {
+        match value {
+            Some(s) if s > 0. => self.plus,
+            Some(s) if s < 0. => self.minus,
+            Some(_) => self.ink,
+            _ => self.faint,
+        }
+    }
     pub fn radius(self, normal: f32, glass: f32) -> Pixels {
         px(if self.glass { glass } else { normal })
     }
@@ -258,6 +266,59 @@ impl Palette {
             tint(self.blue, 242)
         }
     }
+}
+
+pub fn empty(icon_name: Glyph, title: &str, desc: &str, p: Palette) -> Div {
+    col()
+        .flex_1()
+        .size_full()
+        .items_center()
+        .justify_center()
+        .gap(px(9.))
+        .p(px(20.))
+        .child(
+            row()
+                .size(px(48.))
+                .justify_center()
+                .rounded(p.radius(13., 24.))
+                .bg(if p.glass {
+                    tint(p.blue, 24)
+                } else {
+                    rgb(p.selected)
+                })
+                .child(icon(icon_name, 24., p.blue)),
+        )
+        .child(bold(title.to_owned(), 16., p.ink))
+        .child(
+            text(desc.to_owned(), 13., p.muted)
+                .text_center()
+                .max_w(px(440.))
+                .line_height(px(21.)),
+        )
+}
+
+pub fn tab_mark(color: u32) -> Div {
+    row()
+        .absolute()
+        .bottom_0()
+        .left_0()
+        .w_full()
+        .justify_center()
+        .child(div().w(px(17.)).h(px(2.5)).rounded_full().bg(rgb(color)))
+}
+
+pub fn shortcut(label: &'static str, p: Palette) -> Div {
+    row()
+        .h(px(18.))
+        .px(px(5.))
+        .border_1()
+        .rounded(px(3.))
+        .border_color(if p.glass { p.shade(0) } else { p.stroke() })
+        .child(
+            text(label, 10.5, p.faint)
+                .font_family("Segoe UI")
+                .whitespace_nowrap(),
+        )
 }
 
 pub fn row() -> Div {
@@ -544,7 +605,7 @@ pub fn button(
         })
 }
 pub fn tool(
-    id: &'static str,
+    id: impl Into<ElementId>,
     glyph: Glyph,
     tip: &'static str,
     active: bool,
@@ -571,20 +632,33 @@ pub fn tool(
 }
 #[cfg(windows)]
 pub fn captions(zoomed: bool, p: Palette) -> Div {
+    caption_controls(zoomed, p, Labels::default())
+}
+#[cfg(windows)]
+pub fn caption_controls(zoomed: bool, p: Palette, labels: Labels) -> Div {
     let mut controls = row().h_full().items_start().flex_shrink_0();
     for (id, area, glyph, label) in [
-        ("window-min", WindowControlArea::Min, "\u{e921}", "Minimize"),
+        (
+            "window-min",
+            WindowControlArea::Min,
+            "\u{e921}",
+            labels.minimize,
+        ),
         (
             "window-max",
             WindowControlArea::Max,
             if zoomed { "\u{e923}" } else { "\u{e922}" },
-            if zoomed { "Restore" } else { "Maximize" },
+            if zoomed {
+                labels.restore
+            } else {
+                labels.maximize
+            },
         ),
         (
             "window-close",
             WindowControlArea::Close,
             "\u{e8bb}",
-            "Close",
+            labels.close,
         ),
     ] {
         let close = id == "window-close";
@@ -614,4 +688,36 @@ pub fn captions(zoomed: bool, p: Palette) -> Div {
         controls = controls.child(key);
     }
     controls
+}
+
+/// Short labels shared by the built-in chrome. Applications may install their
+/// own translation once using App::set_global before building the first view.
+#[derive(Clone, Copy)]
+pub struct Labels {
+    pub minimize: &'static str,
+    pub maximize: &'static str,
+    pub restore: &'static str,
+    pub close: &'static str,
+    pub cancel: &'static str,
+    pub dismiss: &'static str,
+    pub appearance: &'static str,
+}
+impl Global for Labels {}
+impl Default for Labels {
+    fn default() -> Self {
+        Self {
+            minimize: "Minimize",
+            maximize: "Maximize",
+            restore: "Restore",
+            close: "Close",
+            cancel: "Cancel",
+            dismiss: "Dismiss notification",
+            appearance: "Appearance, materials and motion",
+        }
+    }
+}
+impl Labels {
+    pub fn get(cx: &App) -> Self {
+        cx.try_global::<Self>().copied().unwrap_or_default()
+    }
 }

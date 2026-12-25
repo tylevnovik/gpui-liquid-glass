@@ -6,15 +6,37 @@ use std::collections::BTreeMap;
 
 #[derive(Default)]
 pub struct Preview {
-    pub rects: BTreeMap<&'static str, Vec<Bounds<Pixels>>>,
+    pub rects: BTreeMap<String, Vec<Bounds<Pixels>>>,
     pub lens: Option<(Bounds<Pixels>, Surface)>,
     pub menu: Option<(Bounds<Pixels>, Frame)>,
 }
 impl Global for Preview {}
-pub fn record(id: &'static str, bounds: &[Bounds<Pixels>], cx: &mut App) {
+pub fn record(id: &str, bounds: &[Bounds<Pixels>], cx: &mut App) {
     if cx.has_global::<Preview>() {
-        cx.global_mut::<Preview>().rects.insert(id, bounds.to_vec());
+        let map = &mut cx.global_mut::<Preview>().rects;
+        if let Some(rects) = map.get_mut(id) {
+            rects.clear();
+            rects.extend_from_slice(bounds);
+        } else {
+            map.insert(id.to_owned(), bounds.to_vec());
+        }
     }
+}
+
+/// Tracked scroll containers store their children on the scroll handle. GPUI
+/// sends the normal prepaint callback an empty vector for these containers.
+pub fn record_scroll(id: &str, scroll: &gpui_kit::ScrollHandle, cx: &mut App) {
+    if !cx.has_global::<Preview>() {
+        return;
+    }
+    let bounds: Vec<_> = (0..scroll.children_count())
+        .filter_map(|i| scroll.bounds_for_item(i))
+        .map(|mut b| {
+            b.origin += scroll.offset();
+            b
+        })
+        .collect();
+    record(id, &bounds, cx);
 }
 
 /// Inject pointer events into a test window without touching the system cursor.

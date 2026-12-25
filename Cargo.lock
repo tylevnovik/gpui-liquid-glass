@@ -2818,12 +2818,13 @@ dependencies = [
 
 [[package]]
 name = "gpui-liquid-glass"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "anyhow",
  "gpui-kit",
  "gpui_renderer_d3d11",
  "raw-window-handle",
+ "serde",
  "windows 0.62.2",
 ]
 

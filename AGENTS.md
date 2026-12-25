@@ -11,6 +11,10 @@ This repository contains a Rust library, a native Playground and small independe
 5. Commit an action once. Pointer movement previews a selection. Release inside commits. Escape or a cancelled gesture preserves the previous value. Keep the label legible while the surface moves. Use `Notice` for feedback, `Dialog<T>` for decisions. Only the view should perform the selected action.
 6. Use the spring helpers in `motion` for new moving parts. Respect `cx.reduce_motion()`. Request another frame only while something is moving. Slow work belongs off the UI thread. Ignore a stale result when a newer request has replaced it.
 
+## Reuse application components
+
+Read [the gallery index](docs/gallery.md) before building a custom table, filter, menu or graph. Store selection with the view and use its row IDs when sorting. A chart may show gaps and a matrix may have absent pairs. Preserve those distinctions. Keep backend formats, authentication and file IO in the consuming app. For a new public control, add a usable example with live parameters, a reset action, a Rust snippet, and a replay of its decision points in `playground/gallery`.
+
 ## Visual review
 
 - Test the native window at a compact size and a wide size. Try light and dark appearance, full and reduced motion, and the solid fallback. Check the last row, the longest label, empty and error states. Look for unreadable text over busy backgrounds, doubled borders, clipped focus rings and actions hidden under the caption buttons.

@@ -116,6 +116,8 @@ def verify_executable(path: Path) -> bytes:
     header = int.from_bytes(data[60:64], "little")
     if data[header:header + 6] != b"PE\0\0\x64\x86" or data[header + 92:header + 94] != b"\x02\x00":
         raise ValueError(f"Expected an x64 Windows GUI application: {path.name}")
+    if b"glass_optics\0" not in data:
+        raise ValueError(f"Missing Liquid Glass optical buffer in {path.name}")
     folded = data.lower()
     for needle in [str(ROOT), str(Path.home()), os.environ.get("CARGO_HOME"), "GLASS_SNAPSHOT"]:
         if not needle:

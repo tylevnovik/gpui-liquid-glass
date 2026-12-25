@@ -7,6 +7,9 @@ glass-playground.exe
   Drag the lens over the letters and release it. Turn on Animate to try springs
   if Windows has animations off. Select a scene below the lens. Use Controls to
   change presets or compare solid surfaces. Copy Rust copies the six parameters.
+  Components contains 12 live examples. Use Ctrl+F to search the sidebar.
+  Click Jump in Pagination or select a node in Graph view. Each example has
+  a reset action and a short Rust usage snippet.
 
 files.exe
   A read-only folder browser. It starts in the working directory.
@@ -28,6 +31,9 @@ have no Authenticode signature. Compare the ZIP's SHA-256 to the companion
 glass-playground.exe    玻璃实验台。按住镜片拖动后松开，底部切换背景。
                         如果系统关闭动画，可在右侧打开 Animate。
                         Controls 可选预设，Copy Rust 复制当前参数。
+                        Components 里可操作 12 类组件，Ctrl+F 搜索。
+                        试试拖动跳页、展开表格或选择网络节点。
+                        右上角可重置示例，Copy Rust 复制组件用法。
 files.exe               只读文件管理器。Ctrl+O 选择文件夹，Ctrl+F 筛选，
                         Alt+左方向键后退。支持文本文件开头 4 KiB 的预览。
 quick_start.exe         最小示例。选择背景，点 Apply 应用。

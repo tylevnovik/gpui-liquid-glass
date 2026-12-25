@@ -167,7 +167,7 @@ impl<T> Dialog<T> {
         let actions = actions
             .gap(px(9.))
             .w_full()
-            .child(button(false, "Cancel"))
+            .child(button(false, crate::components::Labels::get(cx).cancel))
             .child(button(true, question.verb));
         let sheet = col()
             .id("question")

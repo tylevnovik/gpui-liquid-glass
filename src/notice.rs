@@ -213,7 +213,7 @@ impl Notice {
                 row()
                     .id("dismiss-notice")
                     .role(Role::Button)
-                    .aria_label("Dismiss notification")
+                    .aria_label(crate::components::Labels::get(cx).dismiss)
                     .size(px(27.))
                     .flex_shrink_0()
                     .rounded_full()
@@ -295,7 +295,7 @@ pub(crate) fn shadow(p: Palette) -> Vec<BoxShadow> {
     ]
 }
 
-pub(crate) fn activity(color: u32, reduced: bool) -> AnyElement {
+pub fn activity(color: u32, reduced: bool) -> AnyElement {
     if reduced {
         icon(G::RefreshCw, 16., color).into_any_element()
     } else {
