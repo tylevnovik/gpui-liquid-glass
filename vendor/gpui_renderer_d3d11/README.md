@@ -2,6 +2,13 @@
 
 This directory is a source patch to [gpui_renderer_d3d11 0.3.0](https://crates.io/crates/gpui_renderer_d3d11/0.3.0) from [Zed Industries](https://github.com/zed-industries/gpui/tree/531fd5df2f7fb9c6f8406f885c5254dfa5755ba9/crates/gpui_renderer_d3d11). The SHA-256 of the published crate is `45d177a9bb51b2ce8ec40209b89bee463d9571e4cb6844546ee8455512e07447`. See [the upstream license](LICENSE-APACHE).
 
+## Upstream fixes on the 0.3.0 ABI
+
+- [GPUI #707](https://github.com/zed-industries/gpui/pull/707) releases bound resources and flushes on renderer shutdown. The local port uses the published HWND target, including the glass backdrop. Each draw restores its rasterizer on the shared context.
+- [GPUI #812](https://github.com/zed-industries/gpui/pull/812) fixes linear gradient direction on rectangular surfaces and coincident color stops. Only the D3D11 shader changes apply here.
+
+GPUI Kit 1.1.0 still requires GPUI 0.3.0. Keep the GPUI core, platform and renderer at the same published version. The newer atlas ownership and headless renderer interfaces span several crates. Reconcile both backports before upgrading the base.
+
 ## Local changes
 
 | File | Purpose |

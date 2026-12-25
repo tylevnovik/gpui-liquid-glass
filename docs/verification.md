@@ -86,3 +86,7 @@ Get-Content .\dist\*.sha256
 The [packager](../scripts/package.py) builds the three executables without the capture feature, remaps local source paths, verifies the PE architecture and subsystem, and creates a ZIP and checksum in `dist`. It includes a dependency inventory, notices and the [Taffy license from the pinned crate's source commit](https://github.com/DioxusLabs/taffy/blob/d0ab9cf7344d702d2d24774d31e5237bde989c14/LICENSE). The files have no Authenticode signature. Compute a fresh checksum for each build. Timestamps and toolchain changes can affect the archive bytes.
 
 Before publishing, extract to a fresh folder and open `glass-playground.exe`, `files.exe` and `quick_start.exe` there. Check the Glass Playground, Files and Backdrop windows and close each one normally. Repeat with the uploaded archive and compare its checksum.
+
+## Renderer regression probes
+
+`--verify` opens two additional hidden D3D11 windows with 6:1 test strips. It samples a 135° ramp at three positions and checks coincident and reversed stops on both sides of the transition. It draws both surfaces, closes the second and samples the surviving surface again. This catches state left unbound on a shared context. The test does not measure driver memory usage or simulate device loss. See the [upstream fixes](../vendor/gpui_renderer_d3d11/README.md#upstream-fixes-on-the-030-abi).

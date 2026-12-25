@@ -55,7 +55,7 @@ cargo run --release --locked --example receipt_scanner
 cargo run --manifest-path ../my-glass-app/Cargo.toml
 ```
 
-已有应用请看[接入说明](docs/integration.md)。需要在使用方的 Cargo 工作区根清单里指定 `gpui_renderer_d3d11` 补丁。当前以源码仓库分发，固定使用 GPUI Kit 1.0.0 和渲染器 0.3.0，光学效果仅验证了 Windows D3D11。
+已有应用请看[接入说明](docs/integration.md)。需要在使用方的 Cargo 工作区根清单里指定 `gpui_renderer_d3d11` 补丁。当前以源码仓库分发，固定使用 GPUI Kit 1.1.0 和渲染器 0.3.0，光学效果仅验证了 Windows D3D11。
 
 ## 一次无历史上下文的复用测试
 

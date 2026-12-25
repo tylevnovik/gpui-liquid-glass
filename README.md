@@ -88,7 +88,7 @@ A coding agent with no previous conversation received the library, a quick examp
 | Design | [Spacing, materials and motion](docs/design.md) · [Appearance](src/appearance.rs) · [Session presets](playground/presets.rs) |
 | Development | [AGENTS.md](AGENTS.md) · [Native checks and recording](docs/verification.md) · [Integration](docs/integration.md) |
 
-The optical path is Windows D3D11 only. GPUI Kit is pinned to 1.0.0 and the renderer to 0.3.0. The API is evolving. Use this source checkout and its lock file. The optional `capture` feature enables application-window readback for tests and documentation. The normal renderer keeps backdrop copies on the GPU.
+The optical path is Windows D3D11 only. GPUI Kit is pinned to 1.1.0 and the renderer to 0.3.0. The API is evolving. Use this source checkout and its lock file. The optional `capture` feature enables application-window readback for tests and documentation. The normal renderer keeps backdrop copies on the GPU.
 
 ## License
 

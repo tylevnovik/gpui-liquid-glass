@@ -10,6 +10,7 @@ use std::{
 
 mod assertions;
 mod film;
+mod renderer;
 
 pub enum Capture {
     Snapshot(PathBuf),
@@ -42,6 +43,9 @@ pub async fn run(
 ) -> Result<()> {
     if let Capture::Snapshot(path) = request {
         return capture::save_window_at(handle, path, (WIDTH, HEIGHT), cx).await;
+    }
+    if matches!(request, Capture::Verify(_)) {
+        renderer::verify(cx).await?;
     }
     let gallery = matches!(request, Capture::Gallery(_));
     let (dir, movie) = match request {
