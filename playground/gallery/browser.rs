@@ -23,7 +23,7 @@ impl Default for Browser {
         }
     }
 }
-const ART: [(&str, [u32; 4]); 8] = [
+pub(super) const ART: [(&str, [u32; 4]); 8] = [
     ("Lagoon", [0x42bbdf, 0xc9fff3, 0x237d98, 0x0d3c62]),
     ("Alpine", [0x8e9ef1, 0xffd4e3, 0x7369ad, 0x243366]),
     ("Solstice", [0xff8654, 0xffda85, 0xca5744, 0x68283d]),
@@ -34,7 +34,7 @@ const ART: [(&str, [u32; 4]); 8] = [
     ("Moonrise", [0x191d52, 0x4c78c5, 0x2b467f, 0x101e4e]),
 ];
 
-fn landscape(index: usize) -> Div {
+pub(super) fn landscape(index: usize) -> Div {
     let (_, [a, b, c, d]) = ART[index];
     let paint = canvas(
         |_, _, _| (),

@@ -108,6 +108,29 @@ pub fn lens(dark: bool, padding: f32) -> Background {
     })
     .color_space(ColorSpace::Oklab)
 }
+/// Local blur in logical points, plus a luminance-preserving chroma gain.
+/// These intermediate lightness values never identify a standard pane.
+pub fn effect(radius: f32, saturation: f32) -> Background {
+    solid_background(Hsla {
+        h: HUE,
+        s: 0.125 + 0.05 * radius.clamp(0., 20.) / 20.,
+        l: 0.425 + 0.075 * saturation.clamp(0., 2.),
+        a: 1.,
+    })
+    .color_space(ColorSpace::Oklab)
+}
+
+/// Merged circular controls. Position and count travel on a borderless quad.
+pub fn group(dark: bool, spacing: f32) -> Background {
+    solid_background(Hsla {
+        h: HUE,
+        s: 0.25 + 0.05 * spacing.clamp(0., 40.) / 40.,
+        l: if dark { 0.45 } else { 0.55 },
+        a: 1.,
+    })
+    .color_space(ColorSpace::Oklab)
+}
+
 /// A non-sampling scene behind the glass, with local coordinates for thumbnails.
 pub fn scene(index: u8) -> Background {
     solid_background(Hsla {

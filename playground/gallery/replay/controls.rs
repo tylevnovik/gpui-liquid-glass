@@ -1,6 +1,19 @@
 use super::*;
 
 impl Driver<'_> {
+    fn sample_feedback(&mut self, at: Point<Pixels>, dx: i32, dy: i32) -> Result<Vec<u8>> {
+        let picture = self.w.render_to_image()?;
+        let scale = self.w.scale_factor();
+        let x = (f32::from(at.x) * scale).round() as i32;
+        let y = (f32::from(at.y) * scale).round() as i32;
+        let mut rgb = Vec::new();
+        for row in y - dy..y + dy {
+            for col in x - dx..x + dx {
+                rgb.extend_from_slice(&picture.get_pixel(col as u32, row as u32).0[..3])
+            }
+        }
+        Ok(rgb)
+    }
     pub(super) fn exercise_page(&mut self, page: Demo) -> Result<bool> {
         match page {
             Demo::Buttons => {
@@ -59,9 +72,11 @@ impl Driver<'_> {
                 self.hit("folders", 0)?;
                 ensure!(self.gallery().navigation_demo.depth == 0);
                 self.hit("short-toolbar", 0)?;
+                self.hit("folder-commands", 0)?;
+                ensure!(self.gallery().navigation_demo.command == Some("Share"));
                 self.hit("folder-commands", 1)?;
                 self.save("example-overflow")?;
-                self.hit("sheet-options", 1)?;
+                self.hit("sheet-options", 2)?;
                 ensure!(self.gallery().navigation_demo.command == Some("Pin"));
             }
             Demo::Pages => {
@@ -700,6 +715,243 @@ impl Driver<'_> {
                 self.key("escape")?;
                 self.settle();
                 ensure!(field.focus_handle(self.cx).is_focused(self.w));
+            }
+
+            Demo::Group => {
+                self.hit("combine", 1)?;
+                ensure!(self.gallery().effects.saved[0]);
+                self.hit("combine", 0)?;
+                ensure!(self.gallery().effects.page == 3);
+                let a = self.at("combine", 0)?;
+                let mid = a + (self.at("combine", 1)? - a) * 0.5;
+                self.click(mid);
+                self.settle();
+                ensure!(
+                    self.gallery().effects.page == 3 && !self.gallery().effects.saved[3],
+                    "The bridge is not a button"
+                );
+                self.hit("merge", 0)?;
+                self.key("end")?;
+                self.settle();
+                self.save("example-joined")?;
+                let before = self.sample_feedback(mid, 2, 10)?;
+                self.key("home")?;
+                self.settle();
+                ensure!(self.gallery().effects.fusion == 0.);
+                let after = self.sample_feedback(mid, 2, 10)?;
+                let changed = before
+                    .iter()
+                    .zip(after)
+                    .filter(|(a, b)| a.abs_diff(*b) > 8)
+                    .count();
+                println!("Glass neck changed {changed} samples in the gap");
+                if Palette::get(self.cx).glass {
+                    ensure!(changed > 18, "No optical bridge")
+                }
+                self.save("example-separated")?;
+                self.hit("combine-open", 1)?;
+                ensure!(self.gallery().effects.separation > 0.8);
+                self.hit("combine", 2)?;
+                ensure!(self.gallery().effects.page == 0);
+            }
+            Demo::Effects => {
+                self.hit("filter-grid", 1)?;
+                ensure!(self.gallery().effects.grid);
+                let at = self.at("filter-surface", 0)?;
+                for id in ["fx-blur", "fx-chroma", "fx-wash"] {
+                    self.hit(id, 0)?;
+                    self.key("home")?;
+                    self.settle();
+                    let before = self.sample_feedback(at, 76, 20)?;
+                    self.key("end")?;
+                    self.settle();
+                    let after = self.sample_feedback(at, 76, 20)?;
+                    let changed = before
+                        .iter()
+                        .zip(after)
+                        .filter(|(a, b)| a.abs_diff(*b) > 5)
+                        .count();
+                    println!("{id} changed {changed} channel samples");
+                    if Palette::get(self.cx).glass {
+                        ensure!(changed > 100, "No change for {id}")
+                    }
+                    if id == "fx-blur" {
+                        self.save("example-frost")?;
+                    }
+                }
+                let s = &self.gallery().effects;
+                ensure!(s.blur == 1. && s.chroma == 1. && s.opacity == 1.);
+            }
+
+            Demo::Viewer => {
+                self.hit("large-preview", 1)?;
+                ensure!(self.gallery().viewer.current == 1 && self.gallery().viewer.visits == 1);
+                let a = self.at("large-preview", 0)?;
+                let b = self.at("large-preview", 2)?;
+                let out = a - point(px(0.), px(70.));
+                for (end, hold, count) in [(b, false, 1), (out, true, 1), (b, true, 2)] {
+                    self.dispatch(Pointer::Move, a);
+                    self.draw(0.015);
+                    self.dispatch(Pointer::Down, a);
+                    self.draw(0.015);
+                    if hold {
+                        self.settle();
+                        ensure!(self.rect("large-preview-hud", 0)?.size.width > px(190.));
+                    }
+                    self.dispatch(Pointer::Drag, end);
+                    self.draw(0.016);
+                    if end == b && hold {
+                        self.settle();
+                        let hud = self.rect("large-preview-hud", 0)?;
+                        let button = self.rect("large-preview", 2)?;
+                        ensure!(
+                            hud.bottom() < button.top() || hud.top() > button.bottom(),
+                            "Viewer obscures commands"
+                        );
+                        self.save("example-viewer")?;
+                    }
+                    self.dispatch(Pointer::Up, end);
+                    self.settle();
+                    ensure!(
+                        self.gallery().viewer.visits == count,
+                        "Incorrect held release count {count}: {}",
+                        self.gallery().viewer.visits
+                    );
+                }
+                ensure!(self.gallery().viewer.current == 2);
+                self.hit("large-preview", 4)?;
+                ensure!(self.gallery().viewer.visits == 2);
+                self.hit("short-hold", 1)?;
+                ensure!(self.gallery().viewer.faster);
+            }
+            Demo::Fonts => {
+                self.hit("font-picker", 0)?;
+                self.save("example-open-font")?;
+                ensure!(
+                    self.gallery()
+                        .type_demo
+                        .query
+                        .focus_handle(self.cx)
+                        .is_focused(self.w),
+                    "Missing font search focus"
+                );
+                self.type_into(|g| &g.type_demo.query, "cour");
+                self.settle();
+                self.key("enter")?;
+                self.settle();
+                ensure!(self.gallery().type_demo.face == "Courier New");
+                self.hit("font-picker", 0)?;
+                self.type_into(|g| &g.type_demo.query, "");
+                self.settle();
+                self.key("down")?;
+                self.save("example-font")?;
+                self.key("enter")?;
+                self.settle();
+                ensure!(self.gallery().type_demo.face == "Georgia");
+                self.hit("font-picker", 0)?;
+                self.type_into(|g| &g.type_demo.query, "invalid-no-matches");
+                self.settle();
+                self.key("escape")?;
+                self.settle();
+                ensure!(self.gallery().type_demo.face == "Georgia");
+                self.hit("font-size", 2)?;
+                ensure!(self.gallery().type_demo.size == 38);
+                self.hit("local-fonts", 1)?;
+                ensure!(self.gallery().type_demo.all);
+                self.hit("local-fonts", 1)?;
+                ensure!(!self.gallery().type_demo.all);
+            }
+            Demo::Stacks => {
+                let a = self.rect("positions", 0)?;
+                let b = self.rect("positions", 2)?;
+                ensure!((a.size.width - b.size.width).abs() < px(1.1) && b.left() > a.right());
+                self.hit("positions", 2)?;
+                ensure!(self.gallery().layout.current == 2);
+                self.hit("stack-extra", 1)?;
+                self.hit("stack-vertical", 1)?;
+                self.hit("stack-align", 2)?;
+                self.hit("stack-gap", 0)?;
+                self.key("end")?;
+                self.settle();
+                let b = self.rect("positions", 3)?;
+                let a = self.rect("positions", 2)?;
+                ensure!(b.top() >= a.bottom() + px(21.) && (a.right() - b.right()).abs() < px(1.));
+                self.hit("positions", 3)?;
+                ensure!(self.gallery().layout.current == 3);
+                self.hit("stack-mode", 2)?;
+                self.save("example-vertical")?;
+                self.hit("stack-extra", 1)?;
+                ensure!(self.gallery().layout.current == 2);
+            }
+            Demo::Formatting => {
+                self.hit("select-copy", 0)?;
+                self.hit("formatting", 0)?;
+                self.hit("formatting", 4)?;
+                let doc = &self.gallery().format.text;
+                ensure!(doc.active(0..doc.value().len(), glass::TextFormat::Bold));
+                ensure!(doc.active(0..doc.value().len(), glass::TextFormat::Highlight));
+                self.save("example-formatting")?;
+                self.hit("formatting", 5)?;
+                self.type_into(|g| &g.format.title, "晚风 🍃");
+                self.settle();
+                self.hit("select-copy", 0)?;
+                self.hit("formatting", 2)?;
+                ensure!(
+                    self.gallery()
+                        .format
+                        .text
+                        .active(0.."晚风 🍃".len(), glass::TextFormat::Underline)
+                );
+                self.hit("formatting", 2)?;
+                ensure!(
+                    !self
+                        .gallery()
+                        .format
+                        .text
+                        .active(0.."晚风 🍃".len(), glass::TextFormat::Underline)
+                );
+            }
+            Demo::Photos => {
+                self.hit("pick-photo", 0)?;
+                self.hit("photo-library-head", 2)?;
+                ensure!(self.gallery().chooser.open);
+                self.hit("Solstice", 0)?;
+                self.save("example-photo-library")?;
+                self.hit("photo-library-head", 2)?;
+                ensure!(self.gallery().chooser.selected.as_deref() == Some("Solstice"));
+                self.hit("pick-photo", 0)?;
+                self.hit("Alpine", 0)?;
+                self.key("escape")?;
+                self.settle();
+                ensure!(
+                    !self.gallery().chooser.open
+                        && self.gallery().chooser.selected.as_deref() == Some("Solstice")
+                );
+                self.hit("picture-empty", 1)?;
+                self.hit("pick-photo", 0)?;
+                self.hit("photo-library-head", 2)?;
+                ensure!(self.gallery().chooser.open);
+                self.hit("photo-library-head", 0)?;
+                ensure!(!self.gallery().chooser.open);
+            }
+            Demo::Documents => {
+                self.hit("doc-many", 1)?;
+                self.hit("doc-mode", 1)?;
+                ensure!(self.gallery().chooser.multiple && self.gallery().chooser.mode == 1);
+                self.hit("doc-mode", 2)?;
+                ensure!(self.gallery().chooser.mode == 2);
+            }
+            Demo::Paste => {
+                self.hit("paste-style", 1)?;
+                ensure!(self.gallery().paste.reads == 0);
+                self.hit("paste-now", 0)?;
+                ensure!(self.gallery().paste.reads == 1 && self.gallery().paste.received == 1);
+                self.hit("paste-kind", 1)?;
+                self.hit("paste-style", 2)?;
+                self.hit("paste-now", 0)?;
+                ensure!(self.gallery().paste.reads == 1 && self.gallery().paste.received == 0);
+                self.hit("paste-kind", 2)?;
+                ensure!(self.gallery().paste.mode == 2 && self.gallery().paste.reads == 0);
             }
             _ => return Ok(false),
         }

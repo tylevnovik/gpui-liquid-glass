@@ -147,7 +147,7 @@ impl Gallery {
                     .selected(s.command == Some("Favorite")),
                 BarAction::new("link", Icon::Link, "Copy link", "Copy link"),
                 BarAction::new("pin", Icon::Pin, "Pin", "Pin"),
-                BarAction::new("share", Icon::Share, "Share", "Share"),
+                BarAction::new("share", Icon::Share, "Share", "Share").priority(10),
                 BarAction::new("archive", Icon::Archive, "Archive", "Archive"),
             ],
         )

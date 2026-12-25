@@ -13,12 +13,13 @@ GPUI Kit 1.1.0 still requires GPUI 0.3.0. Keep the GPUI core, platform and rende
 
 | File | Purpose |
 | --- | --- |
-| [Cargo.toml](Cargo.toml) and [build.rs](build.rs) | The `liquid-glass` feature identifies this renderer and its optical constant buffer to Cargo. It separates the shader build cache from other 0.3.0 patches. The shader build tracks both added includes. The build checks the FXC reflection data in `quad_ps.cso` for `glass_optics`. A custom `GPUI_SHADERS_DIR` must hold unstripped shaders compiled from this revision. |
+| [Cargo.toml](Cargo.toml) and [build.rs](build.rs) | The `liquid-glass` feature identifies this renderer and its optical constant buffer to Cargo. It separates the shader build cache from other 0.3.0 patches. The shader build tracks all three added includes. The build checks the FXC reflection data in `quad_ps.cso` for `glass_optics`. A custom `GPUI_SHADERS_DIR` must hold unstripped shaders compiled from this revision. |
 | [gpui_renderer_d3d11.rs](src/gpui_renderer_d3d11.rs) | Exports the new `glass` module. |
 | [glass.rs](src/glass.rs) | Material encoding, optical tuning, texture lifetime and bounded copies. |
 | [directx_renderer.rs](src/directx_renderer.rs) | Orders glass draws with previously painted content, unbinds the shader resource and rebuilds size-dependent resources when needed. |
 | [shaders.hlsl](src/shaders.hlsl) | Adds glass parameters to `GlobalParams` and dispatches marked quads. |
 | [glass.hlsl](src/glass.hlsl) | Layer materials, the two-surface light, menu optics, moving thumbs and local caption defocus. |
+| [effects.hlsl](src/effects.hlsl) | Local blur, chroma and tint, and one refracting contour for a group of circular controls. |
 | [loupe.hlsl](src/loupe.hlsl) | Four procedural scenes, an elevated lens with exterior-only shadow, refraction, dispersion and a symmetric blur kernel. |
 
 ## Frame order
@@ -32,6 +33,7 @@ GPUI can split one rounded shape into an interior and four masked strips. Adjace
 ## Sampling limits
 
 - Ordinary glass reads use a 24 physical pixel margin. The menu limits ray travel to 13 pixels and the most distant blur tap to 8.91. The selection thumb limits travel to 21 pixels and splits channels by at most 1.5. The frosted panel limits travel to 14 and its outer tap to 8.37. Each bound includes slack for bilinear filtering.
+- The local effect uses an ordinary material copy. Its rotationally symmetric tap disk is limited to a 20 pixel radius. The joined group caps ray travel at 15 pixels. Each of its four blur taps reaches at most 4 pixels further, and each chromatic tap is at most 1.5 pixels from the original ray. Both fit in the 24 pixel margin including the bilinear footprint. The two effects use otherwise unused lightness bands (0.4 to 0.6) of tags 1 and 2. The group's 12-point exterior is part of the quad and does not increase the sampling distance.
 - The large free lens gets a 48 pixel margin. Travel is capped at 32, filter offsets at 10 and dispersion at 3. The channel taps use the original ray. The glass effect stays within the copied region even at maximum tuning.
 - Scenes, the welcome background and the contact glow need no copy. When texture allocation fails, GPUI can draw the fallback colors. The app also honors the user's transparency and contrast preferences before drawing glass.
 - The renderer takes a single optical snapshot per frame. Keep the last 16 bytes of the HLSL and Rust global buffers in identical order. See [Tuning](../../src/tuning.rs).

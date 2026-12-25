@@ -55,6 +55,9 @@ pub struct CollectionItem {
     selected: bool,
 }
 impl CollectionItem {
+    pub fn key(&self) -> &SharedString {
+        &self.key
+    }
     pub fn new(
         key: impl Into<SharedString>,
         title: impl Into<SharedString>,

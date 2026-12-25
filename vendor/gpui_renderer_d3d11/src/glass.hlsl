@@ -174,6 +174,7 @@ float4 menu_label_pixel(Quad q, float2 pos, float softness) {
 }
 
 #include "loupe.hlsl"
+#include "effects.hlsl"
 
 float4 glass_pixel(Quad q, float2 pos) {
     Hsla tag = q.background.solid;
@@ -184,6 +185,8 @@ float4 glass_pixel(Quad q, float2 pos) {
         float edge=has_rounded_corners(q.corner_radii) ? saturate(.5-quad_sdf(pos,q.bounds,q.corner_radii)) : 1.;
         return float4(scene_color((pos-q.bounds.origin)/max(1.,q.bounds.size),int(round(tag.s*80.)),q.bounds.size),tag.a*edge);
     }
+    [branch] if (kind == 1 && tag.l > .4 && tag.l < .6) return effect_pixel(q,pos);
+    [branch] if (kind == 2 && tag.l > .4 && tag.l < .6) return group_pixel(q,pos);
     [branch] if (kind == 3 && tag.l > .4 && tag.l < .6) return loupe_pixel(q,pos,dark);
     [branch] if (kind == 8 && tag.l == .5) return menu_label_pixel(q, pos, lamp.x);
     [branch] if (kind == 8) return menu_pixel(q, pos, dark, lamp);

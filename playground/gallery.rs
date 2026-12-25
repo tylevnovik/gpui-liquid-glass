@@ -24,14 +24,21 @@ mod data;
 mod dates;
 mod editing;
 mod editing_list;
+mod effects;
+mod format;
+mod imports;
 mod inputs;
+mod layout;
 mod navigation;
 mod panels;
+mod paste;
 mod refresh;
 #[cfg(feature = "capture")]
 mod replay;
 mod settings;
 mod sharing;
+mod typography;
+mod viewer;
 mod visuals;
 mod well;
 pub(super) use catalog::Demo;
@@ -113,6 +120,13 @@ pub(super) struct Gallery {
     panels: panels::Panels,
     shares: sharing::Shares,
     commands: commands::Commands,
+    effects: effects::OpticsBench,
+    viewer: viewer::ViewerDemo,
+    type_demo: typography::Typography,
+    layout: layout::LayoutDemo,
+    format: format::Typeset,
+    chooser: imports::Chooser,
+    paste: paste::PasteSample,
     rank: Option<usize>,
     ascending: bool,
     drop_tab: usize,
@@ -224,6 +238,13 @@ impl Gallery {
             panels: panels::Panels::default(),
             shares: sharing::Shares::default(),
             commands: commands::Commands::new(w, cx),
+            effects: effects::OpticsBench::default(),
+            viewer: viewer::ViewerDemo::default(),
+            type_demo: typography::Typography::new(w, cx),
+            layout: layout::LayoutDemo::default(),
+            format: format::Typeset::new(w, cx),
+            chooser: imports::Chooser::default(),
+            paste: paste::PasteSample::default(),
             rank: None,
             ascending: false,
             drop_tab: 0,
@@ -264,7 +285,11 @@ impl Gallery {
             }
             return;
         }
-        if self.panels.level.is_some() || self.shares.sharing || self.shares.options {
+        if self.chooser.open
+            || self.panels.level.is_some()
+            || self.shares.sharing
+            || self.shares.options
+        {
             return;
         }
         let k = &event.keystroke;
@@ -367,6 +392,15 @@ impl Gallery {
             Demo::Activity => self.activity_demo(p, cx),
             Demo::Context => self.context_demo(p, cx),
             Demo::EditMenu => self.edit_menu_demo(p, cx),
+            Demo::Group => self.group_demo(p, cx),
+            Demo::Effects => self.effect_demo(p, cx),
+            Demo::Viewer => self.viewer_demo(p, cx),
+            Demo::Fonts => self.font_demo(p, cx),
+            Demo::Stacks => self.stack_demo(p, cx),
+            Demo::Formatting => self.format_demo(p, cx),
+            Demo::Photos => self.choose_picture(p, cx),
+            Demo::Documents => self.document_demo(p, cx),
+            Demo::Paste => self.paste_demo(p, cx),
             Demo::Shell => self.shell(width, p, cx),
         }
     }

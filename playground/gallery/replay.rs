@@ -386,7 +386,11 @@ impl Driver<'_> {
             }
             1 => {
                 ensure!(
-                    self.gallery().matches().eq([Demo::Form]),
+                    self.gallery().matches().next() == Some(Demo::Form)
+                        && self
+                            .gallery()
+                            .matches()
+                            .any(|item| item == Demo::Formatting),
                     "Component filter not updated"
                 );
                 self.key("enter")?;

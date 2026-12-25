@@ -111,7 +111,7 @@ pub struct Sheet {
     change: Handler<Option<Detent>>,
     width: f32,
     medium: f32,
-    close: SharedString,
+    close: Option<SharedString>,
     trailing: Option<AnyElement>,
     expandable: bool,
 }
@@ -133,7 +133,7 @@ impl Sheet {
             change: Rc::new(change),
             width: 548.,
             medium: 364.,
-            close: "Close".into(),
+            close: None,
             trailing: None,
             expandable: true,
         }
@@ -147,7 +147,7 @@ impl Sheet {
         self
     }
     pub fn close_label(mut self, text: impl Into<SharedString>) -> Self {
-        self.close = text.into();
+        self.close = Some(text.into());
         self
     }
     pub fn trailing(mut self, button: impl IntoElement) -> Self {
@@ -297,6 +297,7 @@ impl RenderOnce for Sheet {
 
         let done = dismiss(change.clone());
         let close_action = done.clone();
+        let close = close.unwrap_or_else(|| crate::components::Labels::get(cx).close.into());
         let close = ActionButton::new((id, 0usize), close, move |e, w, cx| {
             if shown {
                 close_action(e, w, cx)

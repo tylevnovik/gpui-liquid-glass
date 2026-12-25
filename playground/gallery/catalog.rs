@@ -35,7 +35,7 @@ catalog! {
     Stepper, "Stepper & rating", Star, "Controls", "increment decrement repeat stars feedback", "Hold either side to repeat. Shift changes ten at a time. Choose a star, or select it again to clear.";
     Progress, "Progress & gauges", Gauge, "Controls", "spinner progress indicator activity rings circular meter", "Scrub the progress, run the transfer or pause it. Compare known progress with an operation of unknown length.";
     Tabs, "Tab bar", PanelBottom, "Navigation", "badges destinations tabs navigation icon labels", "Drag the selected tab to another destination. Try the compact inline layout and clear the badge.";
-    Bars, "Navigation & tools", PanelTop, "Navigation", "toolbar item groups path control navigation bar title breadcrumb", "Open a folder. Use Back or the path to return. Narrow the toolbar to move commands into More.";
+    Bars, "Navigation & tools", PanelTop, "Navigation", "toolbar item groups path control navigation bar title breadcrumb", "Open a folder. Use Back or the path to return. Narrow the toolbar. Share stays visible while other commands move into More.";
     Pages, "Page control", GalleryHorizontal, "Navigation", "carousel dots paging pages scrubbing", "Drag across the dots to preview a collection. Move outside and release to abandon the preview.";
     Image, "Image view", Image, "Navigation", "image zoom fit cover pan preview pinch photo well", "Double-click to zoom. Drag the enlarged artwork, use + or − to adjust, and press Esc to fit.";
     Calendar, "Calendar", CalendarDays, "Pickers", "dates calendar month range multi select first weekday", "Pick a date or mark a range. Select the month name to jump. Use arrows to move and Enter to choose.";
@@ -56,6 +56,15 @@ catalog! {
     Activity, "Share & activities", Share, "Presentation", "activityviewcontroller copy favorite share panel", "Share a title with a local collection or mark it as a favorite. Only Copy title writes to your clipboard.";
     Context, "Context menus", MousePointer2, "Presentation", "right click secondary click commands submenu menu shortcuts shift f10", "Right-click the entry, press Shift + F10, or use More. Pick a destination with the arrows. Escape returns to the previous menu.";
     EditMenu, "Edit menu", TextCursorInput, "Presentation", "copy cut paste edit menu selection text field", "Right-click the title or press Shift + F10. Select All, then open the menu again to see the selection commands.";
+    Group, "Glass groups", Blend, "Materials", "container merge spacing liquid glass button group", "Change the gap or merge distance. Switch to Separate, save a scene, then use the arrows to compare backgrounds.";
+    Effects, "Visual effects", Layers, "Materials", "uivisualeffectview blur tint vibrancy transparency", "Drag the sliders to adjust a live backdrop. Compare the grid with and without blur.";
+    Viewer, "Large content", Accessibility, "Accessibility", "large content viewer interaction preview hold icons", "Hold a symbol until its name appears, then slide and release. Move off the bar to cancel. Hold F1 to preview the focused item.";
+    Fonts, "Font picker", Type, "Pickers", "type typography search family system text size font picker", "Open the family menu and type part of a name. Press ↑ or ↓ to preview a match, then Enter. Try local fonts or change the size.";
+    Stacks, "Stack view", SquareStack, "Layout", "uistackview alignment vertical horizontal spacing automatic equal distribution responsive layout", "Arrange the shortcuts. Change direction, spacing or alignment, then add or remove a shortcut. Select any of them.";
+    Formatting, "Text formatting", Highlighter, "Text & input", "text format bold italic underline highlight strike style attributes uitextformattingcoordinator", "Select words in the editor or use Select all. Combine styles, edit the text and compare the formatted preview.";
+    Photos, "Image picker", Image, "Pickers", "uiimagepickercontroller photo library thumbnails photos gallery album", "Choose a cover. Change the selection, then press Escape to keep the previous cover or Choose to apply the new one.";
+    Documents, "Document picker", FolderOpen, "Pickers", "uidocumentpickerviewcontroller file open save folder browse select multiple", "Try the system dialog. This demo keeps only the number of paths. Choosing a destination never creates a file.";
+    Paste, "Paste control", Clipboard, "Text & input", "uipastecontrol paste clipboard button files image text", "Switch the button label or the sample data. Paste counts items without displaying or keeping their contents. The default source is private to the demo.";
 }
 
 impl Demo {
@@ -268,6 +277,39 @@ OutlineView::new("folders", "Folders", [parent], cx.listener(Self::browse))"#
             Self::EditMenu => r#"// Create the InputState with .context_menu(false).
 EditMenu::new("edit", "Title", &self.field, text_field(&self.field, false))"#
                 .into(),
+            Self::Group => r#"GlassGroup::new("actions",buttons,cx.listener(Self::choose))
+    .diameter(66.).gap(8.).spacing(24.)"#
+                .into(),
+            Self::Effects => r#"VisualEffectView::new(label).blur(12.).saturation(1.5)
+    .tint(tint(p.sheet, 84)).corner_radius(22.)"#
+                .into(),
+            Self::Viewer => r#"LargeContentViewer::new("library", items, cx.listener(Self::open))
+    .delay(Duration::from_millis(420))"#
+                .into(),
+            Self::Fonts => r#"// Load once off the UI thread with FontFamilies::installed(cx).
+FontPicker::new("font", &self.face, &self.fonts, &self.query,
+    cx.listener(Self::select_font))"#
+                .into(),
+            Self::Stacks => r#"StackView::horizontal("shortcuts").spacing(12.)
+    .distribution(StackDistribution::Equal)
+    .alignment(StackAlignment::Center).children(controls)"#
+                .into(),
+            Self::Formatting => r#"let range = self.title.read(cx).selected_range();
+FormattingBar::new("format", &self.content, range, cx.listener(Self::apply))
+// Apply with content.toggle(range, format), render with content.styled()."#
+                .into(),
+            Self::Photos => r#"ImagePicker::new("photos", "Cover", open, thumbnails,
+    cx.listener(Self::commit)).selected(&self.cover)"#
+                .into(),
+            Self::Documents => r#"// In a click handler. Await the task before updating the view.
+let request = DocumentPicker::files().multiple(true).open(cx);"#
+                .into(),
+            Self::Paste => r#"PasteControl::new("paste", "Paste", move |item, w, cx| {
+    if let Some(data) = item.and_then(DropContent::from_clipboard) {
+        receive(&data, w, cx);
+    }
+})"#
+            .into(),
             Self::Shell => r#"let shell = WindowShell::measure(self.collapsed,
     &mut self.slide, w, cx);
 let bar = WindowShell::titlebar(width, w.is_maximized(),
@@ -576,6 +618,33 @@ impl Gallery {
                 self.commands
                     .description
                     .update(cx, |f, cx| f.set_value("A morning on the coast", w, cx));
+            }
+            Demo::Group => {
+                self.effects = Default::default();
+            }
+            Demo::Effects => {
+                self.effects = Default::default();
+            }
+            Demo::Viewer => {
+                self.viewer = Default::default();
+            }
+            Demo::Fonts => {
+                self.type_demo = typography::Typography::new(w, cx);
+            }
+            Demo::Stacks => {
+                self.layout = Default::default();
+            }
+            Demo::Formatting => {
+                self.format = format::Typeset::new(w, cx);
+            }
+            Demo::Photos => {
+                self.chooser = Default::default();
+            }
+            Demo::Documents => {
+                self.chooser = Default::default();
+            }
+            Demo::Paste => {
+                self.paste = Default::default();
             }
             Demo::Shell => {
                 self.collapsed = false;

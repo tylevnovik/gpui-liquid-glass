@@ -19,6 +19,7 @@ pub struct Popover {
     id: &'static str,
     label: SharedString,
     trigger: Option<AnyElement>,
+    initial_focus: Option<FocusHandle>,
     content: AnyElement,
     visible: bool,
     width: f32,
@@ -38,6 +39,7 @@ impl Popover {
             id,
             label: label.into(),
             trigger: None,
+            initial_focus: None,
             content: content.into_any_element(),
             visible,
             width: 326.,
@@ -49,6 +51,11 @@ impl Popover {
     /// Noninteractive contents. The popover supplies button and focus behavior.
     pub fn trigger(mut self, trigger: impl IntoElement) -> Self {
         self.trigger = Some(trigger.into_any_element());
+        self
+    }
+    /// Focus an editor in the panel on entry. The default is the panel.
+    pub fn initial_focus(mut self, handle: &FocusHandle) -> Self {
+        self.initial_focus = Some(handle.clone());
         self
     }
     pub fn width(mut self, width: f32) -> Self {
@@ -118,7 +125,7 @@ impl RenderOnce for Popover {
                 s.offset = offset;
                 s.motion.toward(visible);
                 if visible {
-                    w.focus(&s.body, cx)
+                    w.focus(self.initial_focus.as_ref().unwrap_or(&s.body), cx)
                 } else if s.body.contains_focused(w, cx) {
                     w.focus(&s.button, cx)
                 }

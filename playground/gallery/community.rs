@@ -94,14 +94,13 @@ impl Gallery {
         }
     }
     pub(super) fn accept_paste(&mut self, cx: &mut Context<Self>) {
-        self.dropped = Some(
-            cx.read_from_clipboard()
-                .and_then(DropContent::from_clipboard)
-                .map_or_else(
-                    || "No files or image on the clipboard".into(),
-                    |data| Self::describe(&data, self.drop_tab),
-                ),
-        );
+        self.take_clipboard(cx.read_from_clipboard(), cx);
+    }
+    fn take_clipboard(&mut self, item: Option<ClipboardItem>, cx: &mut Context<Self>) {
+        self.dropped = Some(item.and_then(DropContent::from_clipboard).map_or_else(
+            || "No files or image on the clipboard".into(),
+            |data| Self::describe(&data, self.drop_tab),
+        ));
         cx.notify();
     }
     pub(super) fn drop_sample(&self, p: Palette, cx: &Context<Self>) -> Div {
@@ -160,8 +159,10 @@ impl Gallery {
                 )
             }),
         );
-        let paste = button("paste-files", Icon::Clipboard, "Paste", false, cx)
-            .on_click(cx.listener(|s, _, _, cx| s.accept_paste(cx)));
+        let owner = cx.entity();
+        let paste = glass::PasteControl::new("paste-files", "Paste", move |data, _, cx| {
+            owner.update(cx, |s, cx| s.take_clipboard(data, cx));
+        });
         form.card()
             .items_center()
             .gap(px(18.))

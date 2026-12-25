@@ -14,6 +14,20 @@ use std::{
 };
 
 mod buttons;
+mod paste;
+pub use paste::{PasteControl, PasteStyle};
+mod documents;
+pub use documents::{DocumentPicker, ImagePicker};
+mod formatting;
+pub use formatting::{FormattedText, FormattingBar, TextFormat};
+mod stack;
+pub use stack::{StackAlignment, StackDistribution, StackView};
+mod fonts;
+pub use fonts::{FontFamilies, FontPicker};
+mod viewer;
+pub use viewer::LargeContentViewer;
+mod effects;
+pub use effects::{GlassGroup, VisualEffectView};
 mod context;
 pub use context::{ContextMenu, EditMenu, MenuCommand};
 mod presentation;

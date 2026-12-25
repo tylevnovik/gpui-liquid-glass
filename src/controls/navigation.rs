@@ -120,12 +120,13 @@ impl<T: 'static> TabBar<T> {
 }
 
 pub struct BarAction<T> {
-    key: &'static str,
-    title: &'static str,
-    icon: Symbol,
-    action: T,
-    selected: bool,
-    disabled: bool,
+    pub(super) key: &'static str,
+    pub(super) title: &'static str,
+    pub(super) icon: Symbol,
+    pub(super) action: T,
+    pub(super) selected: bool,
+    pub(super) disabled: bool,
+    priority: i16,
 }
 impl<T> BarAction<T> {
     pub fn new(key: &'static str, icon: Symbol, title: &'static str, action: T) -> Self {
@@ -136,10 +137,17 @@ impl<T> BarAction<T> {
             action,
             selected: false,
             disabled: false,
+            priority: 0,
         }
     }
     pub fn selected(mut self, selected: bool) -> Self {
         self.selected = selected;
+        self
+    }
+    /// Higher values stay visible longer in a toolbar. Equal priorities
+    /// preserve declaration order. The default is zero.
+    pub fn priority(mut self, priority: i16) -> Self {
+        self.priority = priority;
         self
     }
     pub fn disabled(mut self, disabled: bool) -> Self {
@@ -148,7 +156,7 @@ impl<T> BarAction<T> {
     }
 }
 
-/// Order actions by priority. Extra commands stay keyboard accessible in
+/// Actions stay in source order. Extra commands stay keyboard accessible in
 /// the trailing menu. Use the actual available width of this group.
 pub struct Toolbar<T> {
     id: &'static str,
@@ -174,16 +182,20 @@ impl<T: Clone + 'static> Toolbar<T> {
         self
     }
     pub fn build(
-        mut self,
+        self,
         p: Palette,
         width: f32,
         run: impl Fn(&T, &mut Window, &mut App) + 'static,
     ) -> Div {
         let run = Rc::new(run);
-        let shown = self.visible(width);
-        let extra = self.items.split_off(shown);
+        let mask = self.visible_mask(width);
+        let (visible, extra): (Vec<_>, Vec<_>) = self
+            .items
+            .into_iter()
+            .enumerate()
+            .partition(|(i, _)| mask[*i]);
         let mut controls = crate::surfaces::toolbar(p);
-        for item in self.items {
+        for (_, item) in visible {
             let click = run.clone();
             let cell = if item.disabled {
                 row().id(item.key).role(Role::Button).opacity(0.38)
@@ -215,11 +227,11 @@ impl<T: Clone + 'static> Toolbar<T> {
         if !extra.is_empty() {
             let choices = extra
                 .into_iter()
-                .map(|item| {
+                .map(|(_, item)| {
                     if item.disabled {
                         Choice::disabled(item.title.into())
                     } else {
-                        Choice::command(item.title, item.action)
+                        Choice::new(item.title, item.selected, item.action)
                     }
                 })
                 .collect();
@@ -236,6 +248,18 @@ impl<T: Clone + 'static> Toolbar<T> {
             controls = controls.child(menu);
         }
         targets(self.id, controls)
+    }
+    fn visible_mask(&self, width: f32) -> Vec<bool> {
+        let n = self.visible(width);
+        let mut mask = vec![n == self.items.len(); self.items.len()];
+        if n < self.items.len() && n > 0 {
+            let mut order = (0..self.items.len()).collect::<Vec<_>>();
+            order.sort_by_key(|&i| std::cmp::Reverse(self.items[i].priority));
+            for i in order.into_iter().take(n) {
+                mask[i] = true;
+            }
+        }
+        mask
     }
     fn visible(&self, width: f32) -> usize {
         let capacity = ((width - 10.) / 37.).floor() as usize;
@@ -350,6 +374,19 @@ pub fn path_control<T: 'static>(
 #[cfg(test)]
 mod tests {
     use super::{BarAction, Symbol, Toolbar};
+    #[test]
+    fn priority_only_changes_which_items_overflow() {
+        let t = Toolbar::new(
+            "tools",
+            [0, 0, -3, 8, 2].into_iter().map(|priority| {
+                BarAction::new("example", Symbol::Plus, "Add", ()).priority(priority)
+            }),
+        );
+        assert_eq!(t.visible_mask(180.), [false, false, false, true, true]);
+        assert_eq!(t.visible_mask(140.), [false, false, false, true, false]);
+        assert_eq!(t.visible_mask(201.), [true; 5]);
+        assert_eq!(t.visible_mask(5.), [false; 5]);
+    }
     #[test]
     fn toolbar_reserves_the_overflow_slot() {
         let t = Toolbar::new(

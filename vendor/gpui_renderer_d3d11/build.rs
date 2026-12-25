@@ -35,6 +35,7 @@ fn main() {
     // GPUI Liquid Glass: the quad fragment shader includes these optical functions.
     println!("cargo:rerun-if-changed=src/glass.hlsl");
     println!("cargo:rerun-if-changed=src/loupe.hlsl");
+    println!("cargo:rerun-if-changed=src/effects.hlsl");
     println!("cargo:rerun-if-env-changed=GPUI_FXC_PATH");
     println!("cargo:rerun-if-env-changed=GPUI_SHADERS_DIR");
 
