@@ -1,4 +1,6 @@
-# Components in the Playground
+# Workbench components in the Playground
+
+These twelve pages cover data and workspace interactions. The [full component index](uikit.md) includes controls, navigation, pickers, text editing, lists, presentation, materials, accessibility and community examples.
 
 Open **Components** in Glass Playground. Use **Ctrl+F** to filter the sidebar. Enter opens the first match. Each example has its own reset button. **Copy Rust** copies the short expression under **Usage**. The expression assumes a GPUI render method with a palette, application state and listeners. Follow the links below for complete, compiled handlers.
 

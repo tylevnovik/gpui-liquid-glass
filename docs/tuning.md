@@ -55,6 +55,14 @@ The inspector adjusts a common profile. Each material has its own scale and boun
 
 **Empty scroll probes.** GPUI puts child bounds on the tracked scroll handle. A regular children-prepaint listener receives an empty vector on those containers. Read the item bounds from the handle and add its offset once before dispatching an event.
 
+**Joining three buttons.** Visual connection and activation have separate geometry. The [group](../src/controls/effects.rs) blends the surfaces as the distance falls below the threshold, but a click in the bridge must leave both buttons unchanged. The [replay](../playground/gallery/replay/controls/materials.rs) checks that click, then compares the pixels with fusion enabled and disabled. A solid fallback keeps the same targets.
+
+**A blank first frame on the drop example.** The background illustration could still be decoding when the first frame was captured. Load it off the UI thread. Capture only after the decoded artwork is ready. A visible placeholder during normal startup still allows the native window to paint.
+
+**Moving content under a tab bar.** The [scroll edge](../src/controls/scroll.rs) filters the content behind the controls. Keep the accessory and text outside that pass. Switching between hard, soft and disabled on the same scrolled rows makes the difference visible.
+
+**A popup appeared to move its chart in optimized replay.** The original entrance animation sampled wall time while the input driver and menu stepped through a fixed frame clock. A fast build reached the popup with part of the page’s 240 ms entrance remaining. [Page and suggestion entries](../src/motion.rs) now use the same clock as the menu. Compare the exact duration before interpolation so the last frame rests at zero. The [layout assertion](../playground/gallery/replay/controls/selection.rs) still checks the entire chart rectangle before opening, after opening and after a selection.
+
 ## Repeat the observation
 
 Use the [verification commands](verification.md) before changing a constant. Save the same light, grid, dragged, menu and compact states on both revisions. Compare the rim, the centre, the caption baseline and the final resting position separately. Check the live foreground window at your display's usual scale and refresh rate.

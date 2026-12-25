@@ -2,7 +2,7 @@
 
 **An Apple Liquid Glass–inspired design system for native Windows applications, built with Rust and GPUI.**
 
-[简体中文](README.zh-CN.md) · [Windows x64 · v0.1.0](https://github.com/tylevnovik/gpui-liquid-glass/releases/download/v0.1.0/gpui-liquid-glass-v0.1.0-windows-x86_64.zip) · [Run the Playground](#run-the-playground) · [Build an app](docs/integration.md) · [Components](docs/components.md) · [Agent guide](AGENTS.md)
+[简体中文](README.zh-CN.md) · [Windows x64 · v0.2.0](https://github.com/tylevnovik/gpui-liquid-glass/releases/download/v0.2.0/gpui-liquid-glass-v0.2.0-windows-x86_64.zip) · [Run the Playground](#run-the-playground) · [Build an app](docs/integration.md) · [59 interactive examples](docs/uikit.md) · [Agent guide](AGENTS.md)
 
 <picture>
   <source media="(prefers-reduced-motion: reduce)" srcset="docs/media/playground.png">
@@ -17,7 +17,7 @@ This is an independent implementation for Windows. It uses its own shaders and s
 
 ## Run the Playground
 
-**Portable build · v0.1.0** · [Download the ZIP](https://github.com/tylevnovik/gpui-liquid-glass/releases/download/v0.1.0/gpui-liquid-glass-v0.1.0-windows-x86_64.zip) and compare its [SHA-256](https://github.com/tylevnovik/gpui-liquid-glass/releases/download/v0.1.0/gpui-liquid-glass-v0.1.0-windows-x86_64.zip.sha256). Extract the folder and open `glass-playground.exe`. It also contains `files.exe` and `quick_start.exe`. No toolchain is needed. The portable executables are unsigned. The v0.1.0 binaries predate the Components tab. Build the 0.2.0 checkout to try the gallery.
+**Portable build · v0.2.0** · [Download the ZIP](https://github.com/tylevnovik/gpui-liquid-glass/releases/download/v0.2.0/gpui-liquid-glass-v0.2.0-windows-x86_64.zip) and compare its [SHA-256](https://github.com/tylevnovik/gpui-liquid-glass/releases/download/v0.2.0/gpui-liquid-glass-v0.2.0-windows-x86_64.zip.sha256). Extract the folder and open `glass-playground.exe`. The same folder contains `files.exe`, `receipt_scanner.exe`, `ranked_bars.exe` and `quick_start.exe`. The portable executables are unsigned. No Rust installation or account is required.
 
 **From source** · Use Windows x64, Rust stable for MSVC, Visual Studio C++ Build Tools and a Windows SDK with `fxc.exe`. Run these commands from PowerShell.
 
@@ -30,9 +30,24 @@ cargo run --locked --release
 - **Lens** lets you drag a circle, tile or capsule over four backgrounds. Press and reverse direction to see the surface deform. Release to let it settle.
 - **Inspector** changes refraction, blur radius, highlights, dispersion, stiffness and damping in real time. **Copy Rust** exports the six values as an application-ready `Tuning` expression.
 - **Controls** lets you try the anchored picker, compare four presets, save a new one for the session, change appearance and switch to solid surfaces.
-- **Components** opens [12 interactive examples](docs/gallery.md). Filter the sidebar with **Ctrl+F**, drag to preview a page, sort and expand a table, or follow a connection on the graph. Each example has a reset action and a short Rust snippet.
+- **Components** has [59 interactive pages](docs/uikit.md). Press **Ctrl+F** to search by name, UIKit class or topic. Press Enter to open a match. Each page has a reset button and **Copy Rust** for a short usage example.
 
-![Components gallery displaying a grouped bar chart](docs/media/components.png)
+### Try the controls
+
+![A movable glass inspector changes a landscape’s rating without covering the scene selector](docs/media/inspector.png)
+
+[Watch the component demo](docs/media/components.mp4) · [Color spectrum](docs/media/spectrum.png) · [Glass groups](docs/media/joined.png) · [Annotated metrics](docs/media/p99.png) · [Grouped bars](docs/media/components.png)
+
+| Search for | Try this |
+| --- | --- |
+| `UIGlassContainerEffect` | Drag **Button gap** until three lenses join. Click the heart, then change scenes. |
+| `UIColorWell` | Open **Spectrum**, drag to mix a gradient, then drop a color on the other well. |
+| `P99` | Choose P50 in the annotated menu. The label returns to the button and the chart keeps its place. |
+| `UISheetPresentationController` | Drag the sheet to its second stop. Compare **Done** with Escape. |
+| `Data table` | Expand a row, sort the table and change column groups. The open row stays with its record. |
+| `Graph view` | Follow a connection with the pointer or use Tab, arrows and Enter. |
+
+The [UIKit cross-reference](docs/uikit.md) pairs controls with runnable Rust code and lists platform differences. [Workbench components](docs/gallery.md) cover data views, pagination and application layout. **Web view** can use the installed Windows WebView2 Runtime for trusted offline pages. A native reader is included. Applications that skip HTML can disable the `webview` feature.
 
 The app respects Windows animation and transparency settings by default. If the lens snaps into place, turn on **Animate** to try the springs. High contrast or disabled transparency can select solid controls.
 
@@ -47,6 +62,9 @@ cargo run --locked --example files -- .
 
 # A compact window with drag and drop, paste and simulated progress
 cargo run --release --locked --example receipt_scanner
+
+# Count bars with click and keyboard selection
+cargo run --locked --example ranked_bars
 
 # A standalone Cargo project next to this checkout
 ./scripts/new-app.ps1 ../my-glass-app -Name my-glass-app
@@ -77,12 +95,22 @@ A coding agent with no previous conversation received the library, a quick examp
 
 [Day](docs/media/receipt-light.png) · [Night](docs/media/receipt-dark.png) · [Native replay](examples/receipt_scanner/replay.rs) · [Artwork license](examples/receipt_scanner/assets/LICENSE)
 
+### A report in a small card
+
+[Ranked bars](examples/ranked_bars.rs) shows how to keep counts aligned when labels are long. Pick a row with a click or Tab and Enter. The example includes a group with zero observations.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/media/ranked-dark.png">
+  <img alt="A ranking of observation counts with aligned values and a group with no records" src="docs/media/ranked.png" width="680">
+</picture>
+
 ## Explore the implementation
 
 | Area | Start here |
 | --- | --- |
 | Rendering | [Renderer patch](vendor/gpui_renderer_d3d11/README.md) · [Surface shaders](vendor/gpui_renderer_d3d11/src/glass.hlsl) · [Free lens](vendor/gpui_renderer_d3d11/src/loupe.hlsl) |
 | Motion | [Deformable selection](src/motion/liquid.rs) · [Menu springs](src/motion/menu.rs) · [Tuning notes and failed experiments](docs/tuning.md) |
+| Controls | [UIKit cross-reference](docs/uikit.md) · [Public types](src/controls.rs) · [Gallery source](playground/gallery/) |
 | Components | [Recipes](docs/components.md) · [Buttons and palette](src/components.rs) · [Rails and switches](src/tabs.rs) · [Picker](src/components/picker.rs) |
 | Application components | [Interactive gallery](docs/gallery.md) · [Tables](src/table.rs) · [Pagination](src/pagination.rs) · [Charts](src/chart.rs) · [Graph view](src/graph.rs) · [Shell](src/shell.rs) |
 | Design | [Spacing, materials and motion](docs/design.md) · [Appearance](src/appearance.rs) · [Session presets](playground/presets.rs) |

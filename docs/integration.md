@@ -40,6 +40,10 @@ gpui-liquid-glass = { git = "https://github.com/tylevnovik/gpui-liquid-glass", r
 gpui_renderer_d3d11 = { git = "https://github.com/tylevnovik/gpui-liquid-glass", rev = "REVISION" }
 ```
 
+For a release pin use `git rev-parse "v0.2.0^{commit}"` in a checkout with tags. The root patch and the library have to resolve to the same source. The [starter script](../scripts/new-app.ps1) disables the default `webview` feature. For an app that only renders GPUI controls, add `default-features = false` to the `gpui-liquid-glass` dependency above. Enable `serde` if you persist supported settings. Enable `capture` only in local test or documentation builds.
+
+`WebView` accepts trusted static HTML fragments with an application-supplied fallback. The Windows implementation needs an installed WebView2 Runtime. The browser child draws above the GPUI surface. Retain the reader but call `.visible(false)` before opening an overlay. The [example](../playground/gallery/help.rs) shows a native reader for the same documents, and the [native replay](../playground/gallery/replay/web.rs) checks visibility, navigation and teardown.
+
 Import GPUI Kit through `gpui_liquid_glass::gpui` to avoid duplicate GPUI types. Start with a single window.
 
 ```rust

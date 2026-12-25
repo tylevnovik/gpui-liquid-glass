@@ -23,3 +23,15 @@ Get colors from `Palette::get(cx)`. Use `ink` for primary text, `muted` for supp
 3. Keep choice menus anchored. Confirm at the clicked row, fade the list, then sharpen the new button caption. An interrupted cancellation may reverse direction immediately.
 4. Float brief feedback near the bottom. A dialog owns focus, blocks the background and returns focus on dismissal. Reserve a destructive action color for real consequences.
 5. Under reduced motion keep the same endpoint and semantics with no spring travel. With transparency disabled render ordinary readable controls. Never use the color of a reflection as the only state cue.
+
+## Decide what stays on screen
+
+| User intent | Surface | Behavior |
+| --- | --- | --- |
+| Change one value | Segmented control or pop-up button | Keep short adjacent choices visible. Show a menu for many values or annotations. |
+| Run a command | Toolbar, More, menu or context menu | Keep the trigger label stable. Group related commands. Preserve priorities on resize. |
+| Understand an item | Popover or inspector | Anchor a brief explanation. Leave the document usable while inspecting several items. |
+| Commit a draft | Sheet | Allow changes at either detent. Apply once on Done. Restore the draft on cancel. |
+| Confirm an irreversible change | Alert | Keep the safe choice reachable by keyboard and restore focus to the source. |
+
+Try each case in the [control index](uikit.md). Check long labels, short windows, large type, keyboard order and solid material together with the optical preview.

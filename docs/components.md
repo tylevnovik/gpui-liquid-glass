@@ -2,6 +2,8 @@
 
 The public crate is `gpui_liquid_glass`. [Quick start](../examples/quick_start.rs) is the smallest runnable window. The callback owner holds the model and calls `cx.notify()` after a change.
 
+Use the [full index](uikit.md) to find a control by UIKit name. The [public exports](../src/controls.rs) and [live examples](../playground/gallery/) cover selection, inputs, navigation, collection views, presentation and materials.
+
 See [the interactive gallery](gallery.md) for pagination, split panes, autocomplete, data tables, metric cards, command menus, timelines, charts, graphs, forms, empty states and native window layout. Every row there links the public type to the client that uses it.
 
 | Need | Entry point | State and behavior |
@@ -36,6 +38,35 @@ use gpui_liquid_glass::{
 ```
 
 Use `cx.listener(|this, value: &MyValue, window, cx| { ... })` for typed callbacks. An ordinary button's click event is separate from the values sent by a picker or a rail. In an independent Cargo project put the renderer patch in the consuming workspace root. Cargo ignores patches declared only in a dependency.
+
+## Handle a value, a draft and a measurement
+
+A stepper emits a value. Store it on the owning view. For a sheet, edit a draft, copy the draft on Done, and discard it on cancel. This keeps a drag-to-dismiss and a keyboard dismissal consistent. See the [printing example](../playground/gallery/panels.rs).
+
+```rust
+Stepper::new("copies", "Copies", self.copies, 1..=99,
+    cx.listener(|view, &next, _, cx| {
+        view.copies = next;
+        cx.notify();
+    }))
+    .step(1)
+    .autorepeat(true)
+```
+
+Choose the semantics of a bar before setting its color. Both constructors accept a fraction from 0 to 1. A measured zero is valid. When the denominator is absent, keep the measurement missing.
+
+```rust
+let loading = ProgressView::new("download", "Downloading", None);
+let coverage = ProgressView::meter("coverage", "Coverage", observed_fraction);
+```
+
+The [progress demo](../playground/gallery/basic.rs) animates an operation. The [metric demo](../playground/gallery/selection.rs) toggles a missing observation. Only the operation uses animated indeterminate progress.
+
+## Keep input and scroll state
+
+Create `InputState` and `TextareaState` entities once. Pass them to `text_field`, `text_view` or `credential_fields` on every render. The application owns password masking, submission and persistence. For filtering, `SearchBar` sends text and token actions to the owner. [Text examples](../playground/gallery/editing.rs) · [Editing commands](../playground/gallery/commands.rs) · [Formatting](../playground/gallery/format.rs)
+
+Use one `ScrollHandle` for the reading surface and its attachments. Share it with `ScrollingTabBar`, or track it in the picker to keep a popup near the control. A transient toolbar can draw a scroll edge behind itself. Reserve enough bottom space to bring the last item above the toolbar. [Working example](../playground/gallery/reading.rs)
 
 ## Switch input sources and accept files
 
@@ -106,12 +137,7 @@ Use [the ranked bars example](../examples/ranked_bars.rs) for short, interactive
 
 ```powershell
 cargo run --locked --example ranked_bars
-$env:RANKED_BARS_VERIFY = Join-Path $env:TEMP ("bars-" + [guid]::NewGuid())
-try {
-    cargo run --locked --features capture --example ranked_bars
-} finally {
-    Remove-Item Env:RANKED_BARS_VERIFY
-}
+cargo run --locked --features capture --example ranked_bars -- --verify captures/ranked
 ```
 
 ## Compose feedback

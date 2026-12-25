@@ -13,7 +13,14 @@ This repository contains a Rust library, a native Playground and small independe
 
 ## Reuse application components
 
-Read [the gallery index](docs/gallery.md) before building a custom table, filter, menu or graph. Store selection with the view and use its row IDs when sorting. A chart may show gaps and a matrix may have absent pairs. Preserve those distinctions. Keep backend formats, authentication and file IO in the consuming app. For a new public control, add a usable example with live parameters, a reset action, a Rust snippet, and a replay of its decision points in `playground/gallery`.
+Search the [control index](docs/uikit.md) for a UIKit name or interaction, then read [the workbench recipes](docs/gallery.md) before building a custom table, filter, menu or graph. Store selection with the view and use its row IDs when sorting. A chart may show gaps and a matrix may have absent pairs. Preserve those distinctions. Keep backend formats, authentication and file IO in the consuming app. For a new public control, add a usable example with live parameters, a reset action, a Rust snippet, and a replay of its decision points in `playground/gallery`.
+
+## Add a control
+
+- Put reusable behavior and keyboard semantics in [src/controls](src/controls/). Re-export the type in [controls.rs](src/controls.rs) and check the crate root. Keep the sample data and demo state in the Playground. Expose translated labels through the host where appropriate.
+- Register the page and search aliases in [catalog.rs](playground/gallery/catalog.rs). Keep each section together. Link the compiled example in [the index](docs/uikit.md) in sidebar order. The index and search tests run with and without WebView2.
+- Add a case to [the input replay](playground/gallery/replay/controls.rs) and cover the result, cancellation and reset. Use `GLASS_TOUR` with a page title for quick iteration. Run the full checks with transparency and the solid gallery before changing the renderer.
+- Prefer a nonmodal inspector for persistent document tools, a popover for brief details and a sheet for a draft with Done and Cancel. Hide an embedded native HTML child before placing a GPUI overlay over that area.
 
 ## Visual review
 
@@ -28,6 +35,7 @@ Read [the gallery index](docs/gallery.md) before building a custom table, filter
 cargo fmt --all -- --check
 cargo test --locked --all-targets
 cargo test --locked --all-targets --all-features
+cargo test --locked --all-targets --no-default-features
 cargo clippy --locked --all-targets --all-features -- -D warnings
 ```
 

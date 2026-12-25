@@ -2,7 +2,7 @@
 
 用 Rust 和 GPUI 为 Windows 原生应用实现的一套液态玻璃设计系统。灵感来自 Apple Liquid Glass，光学模型、控件和弹簧参数由本项目独立实现。
 
-[English](README.md) · [Windows x64 便携包 · v0.1.0](https://github.com/tylevnovik/gpui-liquid-glass/releases/download/v0.1.0/gpui-liquid-glass-v0.1.0-windows-x86_64.zip) · [组件用法](docs/components.md) · [Agent 开发指南](AGENTS.md)
+[English](README.md) · [Windows x64 便携包 · v0.2.0](https://github.com/tylevnovik/gpui-liquid-glass/releases/download/v0.2.0/gpui-liquid-glass-v0.2.0-windows-x86_64.zip) · [59 页交互示例](docs/uikit.md) · [Agent 开发指南](AGENTS.md)
 
 <picture>
   <source media="(prefers-reduced-motion: reduce)" srcset="docs/media/playground.png">
@@ -15,25 +15,43 @@
 
 ## 直接运行
 
-[下载 v0.1.0 ZIP](https://github.com/tylevnovik/gpui-liquid-glass/releases/download/v0.1.0/gpui-liquid-glass-v0.1.0-windows-x86_64.zip)，用 [SHA-256 文件](https://github.com/tylevnovik/gpui-liquid-glass/releases/download/v0.1.0/gpui-liquid-glass-v0.1.0-windows-x86_64.zip.sha256)核对压缩包，解压后直接运行。程序未做 Windows 代码签名，无需安装 Rust、登录账号或配置后端。
+[下载 v0.2.0 ZIP](https://github.com/tylevnovik/gpui-liquid-glass/releases/download/v0.2.0/gpui-liquid-glass-v0.2.0-windows-x86_64.zip)，用 [SHA-256 文件](https://github.com/tylevnovik/gpui-liquid-glass/releases/download/v0.2.0/gpui-liquid-glass-v0.2.0-windows-x86_64.zip.sha256)核对压缩包，解压后直接运行。程序未做 Windows 代码签名，无需安装 Rust、登录账号或配置后端。
 
 | 程序 | 可以体验什么 |
 | --- | --- |
 | `glass-playground.exe` | 在四种背景上拖动圆形、圆角方形和胶囊镜片，实时调整折射、模糊、高光、色散、刚度和阻尼。点 **Copy Rust** 复制参数。 |
 | `files.exe` | 只读文件管理器。Ctrl+O 选择文件夹，Ctrl+F 实时筛选。支持六种排序、列表与网格、目录历史、隐藏项、文件统计及文本开头 4 KiB 的预览。 |
+| `receipt_scanner.exe` | 拖入小票、粘贴图片或用示例数据，体验进度、取消与重试。识别过程在本地模拟。 |
+| `ranked_bars.exe` | 用鼠标或 Tab 和回车选中排名行，查看长名称和零计数的排版。 |
 | `quick_start.exe` | 一个窗口的最小示例。先预览背景，再点 **Apply** 应用。 |
 
 默认跟随 Windows 动画与透明度设置。若松手时直接归位，在右侧打开 **Animate** 体验回弹。高对比度或系统关闭透明效果时会使用实色控件。进入 **Controls** 可以试用四种预设、切换外观，也可以暂存本次会话的参数。
 
-## 在 Components 里试用 12 类组件
+## 在 Components 里试用 59 页交互示例
 
-0.2.0 源码版新增 **Components**。上面的 v0.1.0 便携包只含最初的 Lens 和 Controls。使用下面的命令启动新版 Playground，按 **Ctrl+F** 搜索组件。每个例子都可以重置，**Copy Rust** 复制当前用法。[组件索引](docs/gallery.md)链接到完整的事件处理代码。
+打开 `glass-playground.exe`，点 **Components**。按 **Ctrl+F** 搜索控件名、UIKit 类名或用途，回车打开首项。右上角的回转箭头可以重置当前示例，**Copy Rust** 复制用法。[控件对照表](docs/uikit.md)把每一页都链接到 Rust 源码。
+
+![悬浮检查器跟随当前画面更新，拖动面板后仍能切换画面并评分](docs/media/inspector.png)
+
+[观看组件演示](docs/media/components.mp4) · [连续色谱](docs/media/spectrum.png) · [玻璃融合](docs/media/joined.png) · [中文指标解释](docs/media/p99.png) · [分组柱状图](docs/media/components.png)
+
+| 搜索词 | 值得试试的交互 |
+| --- | --- |
+| `UIGlassContainerEffect` | 拖动 Button gap，让三个按钮分开再融合。点亮爱心，切换场景。 |
+| `UIColorWell` | 打开 Spectrum 拖动取色。把一个色井拖到另一个上面，让两端颜色一致。 |
+| `P99` | 展开菜单看右侧的中文解释。选 P50，观察新值收回按钮，图表留在原位。 |
+| `UISheetPresentationController` | 把面板从半高拖到全高。比较点 Done 和按 Esc 的结果。 |
+| `Inspector` | 拖动面板，切换风景和星级。聚焦标题后按 Home 复位。 |
+
+### 从工作台抽出的组件
+
+[工作台组件指南](docs/gallery.md)列出了 12 组示例的数据状态和交互约定。所有示例都用本地样例数据。
 
 - **导航与输入**　在 Pagination 里点 Jump，输入全角 `１２` 再按 ↑ 和回车。试试拖到另一页、按 Esc 取消。Autocomplete 可以输入 Japan，选中 Osaka 后点标签移除。Form 有校验，Action menu 允许连续执行同一条命令。
 - **信息组织**　在 Data table 展开一行后切换列组。Split view 的两栏可以独立滚动。Window shell 能收起真实侧栏、搜索收藏并返回上层。Empty state 提供三种可操作的空状态。
 - **图形与数据**　在 Charts 切换折线、分组柱和热力图。Graph view 支持悬停查看连线、按方向键移动和回车选点。Metric cards 可以改变统计周期，Timeline 可以展开事件并倒序查看。
 
-![可交互的分组柱状图与当前 Rust 用法](docs/media/components.png)
+**Web view** 可以用本机的 WebView2 Runtime 阅读内置 HTML。没有该运行时也可以使用原生阅读模式。应用不需要 HTML 时可在依赖中设置 `default-features = false`。
 
 ## 从源码开发
 
@@ -46,6 +64,7 @@ cargo run --locked --release
 cargo run --locked --example quick_start
 cargo run --locked --example files -- .
 cargo run --release --locked --example receipt_scanner
+cargo run --locked --example ranked_bars
 ```
 
 新项目可以用脚本创建，示例和依赖配置都会写入独立目录。
@@ -78,6 +97,15 @@ cargo run --manifest-path ../my-glass-app/Cargo.toml
 </picture>
 
 [白天](docs/media/receipt-light.png) · [夜晚](docs/media/receipt-dark.png) · [原生窗口回放](examples/receipt_scanner/replay.rs) · [插画许可](examples/receipt_scanner/assets/LICENSE)
+
+## 小卡片里的计数排名
+
+[计数排名示例](examples/ranked_bars.rs)保留了名称过长和计数为零的分组。点行或用 Tab 和回车选中后，卡片下方会显示选中的分组。
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/media/ranked-dark.png">
+  <img alt="五个分组的计数条与右侧对齐的数字" src="docs/media/ranked.png" width="680">
+</picture>
 
 ## 阅读源码
 
