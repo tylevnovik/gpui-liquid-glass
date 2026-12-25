@@ -30,6 +30,16 @@ gpui-liquid-glass = { path = "../gpui-liquid-glass" }
 gpui_renderer_d3d11 = { path = "../gpui-liquid-glass/vendor/gpui_renderer_d3d11" }
 ```
 
+For a Git dependency, replace both path entries with the same URL and full commit ID. Run `git rev-parse HEAD` in a published checkout and substitute its output for `REVISION` in both places. Commit the application's lockfile and update the two pins together.
+
+```toml
+[dependencies]
+gpui-liquid-glass = { git = "https://github.com/tylevnovik/gpui-liquid-glass", rev = "REVISION" }
+
+[patch.crates-io]
+gpui_renderer_d3d11 = { git = "https://github.com/tylevnovik/gpui-liquid-glass", rev = "REVISION" }
+```
+
 Import GPUI Kit through `gpui_liquid_glass::gpui` to avoid duplicate GPUI types. Start with a single window.
 
 ```rust
@@ -58,7 +68,20 @@ Use `cargo tree -i gpui_renderer_d3d11` to verify that the platform and the libr
 
 ## Custom windows
 
-The default `run` helper initializes GPUI Kit, registers the bundled icon catalog, hosts a single view in `Root` and installs Windows appearance preferences. For custom caption controls, see [the Playground entry point](../playground/main.rs). Initialize GPUI Kit, register `AllAssets` and call `appearance::install` when the first window is ready. The application owns its root, focus, resize handling and shutdown.
+The default `run` helper initializes GPUI Kit, registers the bundled icon catalog, hosts a single view in `Root` and installs Windows appearance preferences. It starts at 1060 × 720 with a 720 × 500 minimum. To change those dimensions, use the same view factory with `run_with_config`.
+
+```rust
+let config = gpui_liquid_glass::WindowConfig {
+    initial_size: (820., 600.),
+    min_size: (440., 488.),
+    ..Default::default()
+};
+gpui_liquid_glass::run_with_config("Welcome", Settings::default(), config, |_, _| Welcome);
+```
+
+Sizes use logical pixels. Each invalid dimension (non-finite or at most one pixel) falls back to its default. Initial dimensions grow to fit the minimum. Set `custom_titlebar: true` when the view supplies its own GPUI Kit `TitleBar`. The [Receipt Scanner header](../examples/receipt_scanner/view.rs) uses `components::captions` for Windows controls and disables the title bar's duplicate buttons.
+
+For an application that owns its window lifecycle, see [the Playground entry point](../playground/main.rs). Initialize GPUI Kit, register `AllAssets` and call `appearance::install` when the first window is ready. The application owns its root, focus, resize handling and shutdown.
 
 The appearance configuration and optical tuning are shared. Treat them as one active configuration per application. `Tuning::apply` updates the next frame across open windows, and the D3D11 renderer reads a process-wide optical snapshot. Copy Rust in the Playground exports the six tuning values. The selected background, shape and session presets are application state and stay local.
 

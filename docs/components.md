@@ -5,6 +5,7 @@ The public crate is `gpui_liquid_glass`. [Quick start](../examples/quick_start.r
 | Need | Entry point | State and behavior |
 | --- | --- | --- |
 | A host window | `run(title, Settings::default(), make)` | Installs GPUI Kit, embedded icons, a Root and appearance. |
+| Custom size or title bar | `run_with_config(title, settings, config, make)` | Pass a [WindowConfig](integration.md#custom-windows) in logical pixels. |
 | Appearance | `appearance::{set_mode, set_material, set_motion, flip}` | Takes the active window and app. Settings stay in memory. |
 | Layout | `components::{row, col, gap, text, bold, icon, tint}` | Text sizes and spacing use logical pixels. Icons use `gpui::assets::IconName`. |
 | A command | `button(id, glyph, label, primary, cx)` | Chain `.on_click(cx.listener(...))`. Use `tool(id, glyph, tooltip, selected, cx)` for a named icon button. |
@@ -12,6 +13,8 @@ The public crate is `gpui_liquid_glass`. [Quick start](../examples/quick_start.r
 | Top actions | `surfaces::toolbar(p)` | A horizontal glass plane. Keep strings and icons above its material. |
 | Search | `surfaces::search_field(p, &input)` | Create an `Entity<InputState>` once. Observe the input entity and compare values before filtering. See the recipe below. |
 | Related destinations | `Tabs::labels(id, p, items, waiting, select)` | Items are (label, selected, value). Pass false for synchronous selection. The typed listener receives &value. |
+| Equal-width destinations | `Tabs::icon_labels(id, p, items, waiting, select)` | Items are (IconName, label, selected, value). The rail fills the available width. |
+| File input | `drop_zone(id, label, p, accept)` | Add children to the highlighted target. Receive paths on release inside. Pair it with an accessible alternative such as a file picker. |
 | One of many | `Picker::new(id, caption, choices, select)` | Use `Choice::new(label, selected, value).hint("Details")`. Add `.style(PickerStyle::End)` near the right edge, `.track_scroll(&scroll)` in a scroller and `.top_inset(68.)` to clear a custom header. |
 | A toggle | `Switch::new(id, label, on, change)` | The callback receives `&()`. Toggle once and notify. |
 | A value | `Slider::new(id, label, fraction, change).width(230.)` | Fractions are 0 to 1. The callback receives `&f32`. Arrow keys adjust the value. Home and End reach the limits. |
@@ -26,11 +29,30 @@ use gpui_liquid_glass::{
     gpui::{assets::IconName as Icon, prelude::*, *},
     components::{row, col, gap, bold, text, icon},
     surfaces::{navigation, sidebar, toolbar, panel},
-    Choice, Palette, Picker, PickerStyle, Settings, Tabs, button, tool,
+    Choice, DropContent, Palette, Picker, PickerStyle, Settings, Tabs, button, drop_zone, tool,
 };
 ```
 
 Use `cx.listener(|this, value: &MyValue, window, cx| { ... })` for typed callbacks. An ordinary button's click event is separate from the values sent by a picker or a rail. In an independent Cargo project put the renderer patch in the consuming workspace root. Cargo ignores patches declared only in a dependency.
+
+## Switch input sources and accept files
+
+The [Receipt Scanner view](../examples/receipt_scanner/view.rs) gives the rail a bounded parent and keeps exactly one item selected. Each cell retains its accessible label even when the text truncates. Arrow keys, Home, End and pointer drags use the same selection logic as `Tabs::labels`.
+
+```rust
+let items = [
+    (Icon::Image, "Photo", self.tab == Tab::Photo, Tab::Photo),
+    (Icon::Keyboard, "Manual", self.tab == Tab::Manual, Tab::Manual),
+];
+let tabs = Tabs::icon_labels("source", p, items, false,
+    cx.listener(|this, &tab: &Tab, w, cx| this.select(tab, w, cx)));
+let target = drop_zone("receipt-drop", "Drop an image", p, cx.listener(Self::accept))
+    .w_full().h(px(160.)).child(text("Drop an image here", 14., p.ink));
+```
+
+The callback receives `&DropContent`, `&mut Window` and the application context. A shell drop delivers one nonempty `DropContent::Paths` list. Leaving the target cancels the highlight. The view decides which paths to accept and when to open them.
+
+To support paste, read the clipboard only on an explicit paste command in the relevant view. Call `cx.read_from_clipboard().and_then(DropContent::from_clipboard)` and pass the result to the same handler. The helper takes the first nonempty file list or encoded image in clipboard order. It ignores plain text, even when the text looks like a path. Leave text input paste shortcuts alone. See the [event handlers](../examples/receipt_scanner/main.rs).
 
 ## Bind search to a virtual list
 
