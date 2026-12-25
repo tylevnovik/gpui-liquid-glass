@@ -76,6 +76,20 @@ Use an invariant ID. Give each option a primary label and an optional short hint
 
 ![A single anchored surface with descriptions beside preset names](media/menu.png)
 
+## Show ranked counts
+
+Use [the ranked bars example](../examples/ranked_bars.rs) for short, interactive summaries. `components::ranked_bars` takes an ID, a palette, an RGB color, a sequence of `RankedItem::new(key, label, count, action)` and a typed callback. Pass stable string keys unique within the list. The application decides the order. The largest count sets the scale, ties have equal length and a zero has an empty track. Counts remain visible when long labels truncate. Hover for the full caption or use Tab and Enter to activate a row.
+
+```powershell
+cargo run --locked --example ranked_bars
+$env:RANKED_BARS_VERIFY = Join-Path $env:TEMP ("bars-" + [guid]::NewGuid())
+try {
+    cargo run --locked --features capture --example ranked_bars
+} finally {
+    Remove-Item Env:RANKED_BARS_VERIFY
+}
+```
+
 ## Compose feedback
 
 [The inspector](../playground/inspector.rs) writes a Rust snippet on an explicit click, updates its retained `Notice` and calls `cx.notify()`. [Its parent](../playground/main.rs) appends the resulting notice layer after the content. Append an active dialog last and forward its keys. [The presets view](../playground/presets.rs) keeps an action enum separate from the outgoing dialog pixels. Only a returned action can change state.
