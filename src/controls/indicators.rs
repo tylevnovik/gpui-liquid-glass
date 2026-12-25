@@ -112,19 +112,52 @@ impl RenderOnce for ActivityIndicator {
 /// A horizontal bar. `None` means that the duration is unknown.
 #[derive(gpui::IntoElement)]
 pub struct ProgressView {
-    id: &'static str,
+    id: ElementId,
+    height: f32,
+    track: Option<Rgba>,
+    meter: bool,
     label: SharedString,
     value: Option<f32>,
     color: Option<u32>,
 }
 impl ProgressView {
-    pub fn new(id: &'static str, label: impl Into<SharedString>, value: Option<f32>) -> Self {
+    pub fn new(
+        id: impl Into<ElementId>,
+        label: impl Into<SharedString>,
+        value: Option<f32>,
+    ) -> Self {
         Self {
-            id,
+            id: id.into(),
+            height: 5.,
+            track: None,
+            meter: false,
             label: label.into(),
             value: value.map(fraction),
             color: None,
         }
+    }
+    /// Report a measured proportion rather than the progress of an operation.
+    /// For a missing observation (`None`), leave the track empty and omit any
+    /// numeric accessibility value. A genuine zero is still announced.
+    pub fn meter(
+        id: impl Into<ElementId>,
+        label: impl Into<SharedString>,
+        value: Option<f32>,
+    ) -> Self {
+        Self {
+            meter: true,
+            ..Self::new(id, label, value.filter(|v| v.is_finite()))
+        }
+    }
+    pub fn height(mut self, pts: f32) -> Self {
+        if pts.is_finite() {
+            self.height = pts.clamp(1., 48.)
+        }
+        self
+    }
+    pub fn track(mut self, color: Rgba) -> Self {
+        self.track = Some(color);
+        self
     }
     pub fn color(mut self, color: u32) -> Self {
         self.color = Some(color);
@@ -139,9 +172,11 @@ impl RenderOnce for ProgressView {
         let bar = div().rounded_full().h_full().bg(rgb(color));
         let fill = if let Some(v) = value {
             // Progress is a measurement. Interpolate without spring overshoot.
-            let state = w.use_keyed_state(self.id, cx, |_, _| Slide::default());
+            let state = w.use_keyed_state(self.id.clone(), cx, |_, _| Slide::default());
             let displayed = state.update(cx, |s, _cx| s.follow(v * 1000., w, _cx) * 0.001);
             bar.w(relative(fraction(displayed)))
+        } else if self.meter {
+            bar.w(px(0.))
         } else {
             let phase = cycle(w, cx);
             bar.absolute()
@@ -152,13 +187,17 @@ impl RenderOnce for ProgressView {
         div()
             .relative()
             .w_full()
-            .h(px(5.))
+            .h(px(self.height))
             .rounded_full()
             .overflow_hidden()
-            .bg(p.shade(30))
+            .bg(self.track.unwrap_or_else(|| p.shade(30)))
             .child(fill)
             .id(self.id)
-            .role(Role::ProgressIndicator)
+            .role(if self.meter {
+                Role::Meter
+            } else {
+                Role::ProgressIndicator
+            })
             .aria_label(self.label)
             .when_some(value, |d, v| {
                 d.aria_numeric_value(v.into())

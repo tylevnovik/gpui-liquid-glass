@@ -68,7 +68,8 @@ impl<A> EditableRow<A> {
         self.glyph = Some((icon, color));
         self
     }
-    /// Supply one or two short commands. Use a menu for additional choices.
+    /// With more than two actions, keep the first inline and send the rest
+    /// to a More sheet. Nothing runs on swipe alone.
     pub fn action(mut self, action: SwipeAction<A>) -> Self {
         self.commands.push(action);
         self
@@ -80,6 +81,7 @@ pub struct EditableList<A: Clone + 'static> {
     label: SharedString,
     rows: Vec<EditableRow<A>>,
     reorder: bool,
+    more: SharedString,
     on_edit: Handler<ListEdit<A>>,
 }
 impl<A: Clone + 'static> EditableList<A> {
@@ -94,8 +96,13 @@ impl<A: Clone + 'static> EditableList<A> {
             label: label.into(),
             rows: rows.into_iter().collect(),
             reorder: false,
+            more: "More".into(),
             on_edit: Rc::new(on_edit),
         }
+    }
+    pub fn more_label(mut self, label: impl Into<SharedString>) -> Self {
+        self.more = label.into();
+        self
     }
     pub fn reorderable(mut self, on: bool) -> Self {
         self.reorder = on;
@@ -166,6 +173,8 @@ struct Editing {
     positions: HashMap<SharedString, Position>,
     open: Option<SharedString>,
     contact: Option<Contact>,
+    sheet: Option<SharedString>,
+    showing: bool,
 }
 impl Editing {
     fn start(
@@ -243,6 +252,7 @@ impl<A: Clone + 'static> RenderOnce for EditableList<A> {
             label,
             rows,
             reorder,
+            more,
             on_edit,
         } = self;
         let p = Palette::get(cx);
@@ -263,6 +273,50 @@ impl<A: Clone + 'static> RenderOnce for EditableList<A> {
             .rounded(p.radius(9., 19.))
             .overflow_hidden()
             .bg(p.panel());
+        let target = state.read(cx).sheet.clone();
+        let options = target
+            .as_ref()
+            .and_then(|k| rows.iter().find(|r| &r.key == k && r.commands.len() > 2));
+        let title = options.map(|r| r.label.clone()).unwrap_or_default();
+        let choices = options
+            .into_iter()
+            .flat_map(|r| r.commands.iter().skip(1))
+            .enumerate()
+            .map(|(i, item)| {
+                let choice = SheetAction::new(
+                    i.to_string(),
+                    item.label.clone(),
+                    item.icon,
+                    item.action.clone(),
+                );
+                if item.destructive {
+                    choice.destructive()
+                } else {
+                    choice
+                }
+            })
+            .collect::<Vec<_>>();
+        let shown = state.update(cx, |s, _| {
+            s.showing &= !choices.is_empty();
+            s.showing
+        });
+        let select = on_edit.clone();
+        let sheet = ActionSheet::new(
+            "row-overflow",
+            title,
+            shown,
+            choices,
+            w.listener_for(&state, move |s, cmd: &Option<A>, w, cx| {
+                if !std::mem::take(&mut s.showing) {
+                    return;
+                }
+                if let (Some(k), Some(cmd)) = (&target, cmd) {
+                    s.stop(true, cx);
+                    select(&ListEdit::Command(k.clone(), cmd.clone()), w, cx)
+                }
+                cx.notify()
+            }),
+        );
         let mut floating = None;
         let mut buttons = Vec::with_capacity(n);
         state.update(cx, |s, cx| {
@@ -338,7 +392,9 @@ impl<A: Clone + 'static> RenderOnce for EditableList<A> {
                         .justify_end()
                         .overflow_hidden()
                         .opacity((shift / 50.).min(1.));
-                    for (j, item) in commands.into_iter().take(count).enumerate() {
+                    let has_more = commands.len() > 2;
+                    let direct = if has_more { 1 } else { count };
+                    for (j, item) in commands.into_iter().take(direct).enumerate() {
                         let k = key.clone();
                         let submit = on_edit.clone();
                         let tint = if item.destructive { p.minus } else { p.blue };
@@ -377,6 +433,44 @@ impl<A: Clone + 'static> RenderOnce for EditableList<A> {
                                         w,
                                         cx,
                                     )
+                                }
+                            }));
+                        actions = actions.child(button);
+                    }
+                    if has_more {
+                        let row_key = key.clone();
+                        let button = tap((ElementId::from((id, 1usize)), row_key.clone()))
+                            .relative()
+                            .w(px(BUTTON))
+                            .h_full()
+                            .flex_shrink_0()
+                            .justify_center()
+                            .aria_label(more.clone())
+                            .tab_stop(open)
+                            .child(p.row_feedback())
+                            .child(
+                                col()
+                                    .items_center()
+                                    .gap(px(1.))
+                                    .child(
+                                        row()
+                                            .size(px(33.))
+                                            .justify_center()
+                                            .rounded_full()
+                                            .bg(p.shade(20))
+                                            .child(icon(Symbol::Ellipsis, 17., p.ink)),
+                                    )
+                                    .child(
+                                        text(more.clone(), 11., p.ink)
+                                            .truncate()
+                                            .max_w(px(BUTTON - 2.)),
+                                    ),
+                            )
+                            .on_click(w.listener_for(&state, move |s, _, _, cx| {
+                                if s.open.as_ref() == Some(&row_key) {
+                                    s.sheet = Some(row_key.clone());
+                                    s.showing = true;
+                                    cx.notify();
                                 }
                             }));
                         actions = actions.child(button);
@@ -499,44 +593,56 @@ impl<A: Clone + 'static> RenderOnce for EditableList<A> {
         let active = state.read(cx).contact.is_some();
         let commit = on_edit;
         body = body.children(buttons).children(floating);
-        body.on_children_prepainted(move |b, _, cx| {
-            if let Some(first) = b.first() {
-                measure.update(cx, |s, _| s.bounds = *first);
-            }
-            #[cfg(feature = "capture")]
-            crate::capture::record(id, &b, cx);
-        })
-        .id(id)
-        .role(Role::List)
-        .aria_label(label)
-        .on_mouse_down_out(w.listener_for(&state, |s, _, _, cx| s.stop(true, cx)))
-        .on_mouse_move(w.listener_for(&state, |s, e: &MouseMoveEvent, _, cx| {
-            if e.pressed_button == Some(MouseButton::Left) {
-                s.track(e.position, cx)
-            } else {
-                s.stop(false, cx)
-            }
-        }))
-        .on_mouse_up(
-            MouseButton::Left,
-            w.listener_for(&state, move |s, e: &MouseUpEvent, w, cx| {
-                if let Some(event) = s.finish(e.position, cx) {
-                    commit(&event, w, cx);
+        let list = body
+            .on_children_prepainted(move |b, _, cx| {
+                if let Some(first) = b.first() {
+                    measure.update(cx, |s, _| s.bounds = *first);
                 }
-            }),
-        )
-        .on_mouse_up_out(
-            MouseButton::Left,
-            w.listener_for(&state, |s, _, _, cx| s.stop(false, cx)),
-        )
-        .on_mouse_exit(w.listener_for(&state, |s, _, _, cx| s.stop(false, cx)))
-        .on_key_down(w.listener_for(&state, move |s, e: &KeyDownEvent, w, cx| {
-            if e.keystroke.key == "escape" && (active || s.open.is_some()) {
-                s.stop(true, cx);
-                w.prevent_default();
-                cx.stop_propagation()
-            }
-        }))
+                #[cfg(feature = "capture")]
+                crate::capture::record(id, &b, cx);
+            })
+            .id(id)
+            .role(Role::List)
+            .aria_label(label)
+            .on_mouse_down_out(w.listener_for(&state, |s, _, _, cx| {
+                if !s.showing {
+                    s.stop(true, cx)
+                }
+            }))
+            .on_mouse_move(w.listener_for(&state, |s, e: &MouseMoveEvent, _, cx| {
+                if e.pressed_button == Some(MouseButton::Left) {
+                    s.track(e.position, cx)
+                } else {
+                    s.stop(false, cx)
+                }
+            }))
+            .on_mouse_up(
+                MouseButton::Left,
+                w.listener_for(&state, move |s, e: &MouseUpEvent, w, cx| {
+                    if let Some(event) = s.finish(e.position, cx) {
+                        commit(&event, w, cx);
+                    }
+                }),
+            )
+            .on_mouse_up_out(
+                MouseButton::Left,
+                w.listener_for(&state, |s, _, _, cx| s.stop(false, cx)),
+            )
+            .on_mouse_exit(w.listener_for(&state, |s, _, _, cx| s.stop(false, cx)))
+            .on_key_down(w.listener_for(&state, move |s, e: &KeyDownEvent, w, cx| {
+                if e.keystroke.key == "escape" && (active || s.open.is_some()) {
+                    s.stop(true, cx);
+                    w.prevent_default();
+                    cx.stop_propagation()
+                }
+            }));
+        div()
+            .relative()
+            .w_full()
+            .flex_shrink_0()
+            .id((ElementId::from(id), "actions"))
+            .child(list)
+            .child(sheet)
     }
 }
 

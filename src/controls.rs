@@ -14,6 +14,8 @@ use std::{
 };
 
 mod buttons;
+mod scroll;
+pub use scroll::{EdgeStyle, ScrollEdgeEffect, ScrollView};
 mod paste;
 pub use paste::{PasteControl, PasteStyle};
 mod documents;
@@ -35,8 +37,8 @@ pub(crate) use presentation::window_layer;
 pub use presentation::{ActionSheet, ActivityView, Detent, Sheet, SheetAction};
 mod collection;
 pub use collection::{
-    CollectionEvent, CollectionItem, CollectionView, OutlineEvent, OutlineItem, OutlineView,
-    Selection,
+    CollectionEvent, CollectionItem, CollectionView, ColumnView, OutlineEvent, OutlineItem,
+    OutlineView, Selection,
 };
 mod refresh;
 pub use refresh::RefreshControl;
@@ -66,7 +68,9 @@ mod popover;
 pub use popover::Popover;
 mod date;
 pub use date::DatePicker;
-pub use navigation::{BarAction, NavigationBar, TabBar, TabItem, Toolbar, path_control};
+pub use navigation::{
+    BarAction, NavigationBar, ScrollingTabBar, TabBar, TabItem, Toolbar, path_control,
+};
 pub use page::{PageChange, PageControl};
 mod stepper;
 mod wheel;

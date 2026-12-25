@@ -1,7 +1,9 @@
 //! Navigation switches destinations. Toolbars dispatch commands. The same
 //! tab gesture and lens implementation drives icons, labels and badges.
 use super::*;
+mod minimized;
 use crate::{Choice, action_menu};
+pub use minimized::ScrollingTabBar;
 
 pub struct TabItem<T> {
     icon: Symbol,
@@ -49,15 +51,19 @@ impl<T: 'static> TabBar<T> {
         self
     }
     pub fn build(self, p: Palette, choose: impl Fn(&T, &mut Window, &mut App) + 'static) -> Tabs {
-        let choose = Rc::new(choose);
+        self.build_content(p, Rc::new(choose), true)
+    }
+    fn build_content(self, p: Palette, choose: Handler<T>, chrome: bool) -> Tabs {
         let inline = self.inline;
         let group = row()
             .w_full()
             .h(px(if inline { 48. } else { 65. }))
             .p(px(4.))
             .rounded(p.radius(11., 36.))
-            .bg(p.material(Glass::Regular, p.sheet_fill()))
-            .shadow(p.floating_shadow(true));
+            .when(chrome, |g| {
+                g.bg(p.material(Glass::Regular, p.sheet_fill()))
+                    .shadow(p.floating_shadow(true))
+            });
         let mut bar = Tabs::new(self.id, group).tinted();
         for (i, item) in self.items.into_iter().enumerate() {
             let on = i == self.active;

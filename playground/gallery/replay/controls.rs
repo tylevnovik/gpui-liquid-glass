@@ -364,6 +364,8 @@ impl Driver<'_> {
                 self.key("left")?;
                 self.settle();
                 self.hit("albums-actions", 1)?;
+                self.save("example-swipe-options")?;
+                self.hit("row-overflow", 1)?;
                 ensure!(
                     self.gallery().inbox.albums == [1, 2, 3]
                         && self.gallery().inbox.selected.is_none()
@@ -398,6 +400,19 @@ impl Driver<'_> {
                 self.hit("albums", 2)?;
                 self.key("ctrl-up")?;
                 ensure!(self.gallery().inbox.albums == [1, 0, 2, 3]);
+                self.hit("albums", 1)?;
+                self.key("left")?;
+                self.settle();
+                self.hit("albums-actions", 1)?;
+                self.key("escape")?;
+                self.settle();
+                ensure!(self.gallery().inbox.cover.is_none());
+                self.hit("albums-actions", 1)?;
+                self.hit("row-overflow", 0)?;
+                ensure!(
+                    self.gallery().inbox.cover == Some(0),
+                    "More targeted the old row position"
+                );
             }
 
             Demo::Refresh => {
@@ -952,6 +967,203 @@ impl Driver<'_> {
                 ensure!(self.gallery().paste.reads == 1 && self.gallery().paste.received == 0);
                 self.hit("paste-kind", 2)?;
                 ensure!(self.gallery().paste.mode == 2 && self.gallery().paste.reads == 0);
+            }
+            Demo::Columns => {
+                self.hit("columns-column-1", 0)?;
+                self.key("right")?;
+                self.key("down")?;
+                self.settle();
+                ensure!(self.gallery().browser.folder == "North beach");
+                let grip = self.at("columns-grip-0", 0)?;
+                let end = grip + point(px(65.), px(0.));
+                for cancel in [true, false] {
+                    for (action, pos) in [
+                        (Pointer::Move, grip),
+                        (Pointer::Down, grip),
+                        (Pointer::Drag, end),
+                    ] {
+                        self.dispatch(action, pos);
+                        self.draw(0.03)
+                    }
+                    self.settle();
+                    ensure!(
+                        self.at("columns-grip-0", 0)?.x >= end.x - px(1.),
+                        "divider failed to follow pointer"
+                    );
+                    if cancel {
+                        self.key("escape")?;
+                    }
+                    self.dispatch(Pointer::Up, end);
+                    self.settle();
+                    let expected = if cancel { grip.x } else { end.x };
+                    ensure!(
+                        (self.at("columns-grip-0", 0)?.x - expected).abs() < px(1.),
+                        "divider cancel/commit {cancel}"
+                    );
+                }
+                self.save("example-columns")?;
+                self.hit("folder-style", 1)?;
+                ensure!(self.gallery().browser.expanded.contains("Coast"));
+                let folder = self.rect("directory", 1)?;
+                self.click(point(folder.left() + px(40.), folder.center().y));
+                self.settle();
+                ensure!(
+                    !self.gallery().browser.expanded.contains("Coast")
+                        && self.gallery().browser.folder == "North beach"
+                );
+                self.hit("folder-style", 0)?;
+                ensure!(self.gallery().browser.folder == "North beach");
+                self.hit("columns-column-2", 0)?;
+                self.key("left")?;
+                self.settle();
+                ensure!(self.gallery().browser.folder == "Coast");
+            }
+            Demo::Scrolling => {
+                let acc = self.rect("travel-tabs-dock", 0)?;
+                let sample = point(acc.left() + px(111.), acc.center().y);
+                let soft = self.sample_feedback(sample, 82, 19)?;
+                self.hit("edge-style", 1)?;
+                ensure!(self.gallery().reading.edge == 1);
+                self.hit("edge-style", 2)?;
+                let plain = self.sample_feedback(sample, 82, 19)?;
+                if Palette::get(self.cx).glass {
+                    let changed = soft
+                        .iter()
+                        .zip(plain)
+                        .filter(|(a, b)| a.abs_diff(*b) >= 4)
+                        .count();
+                    println!("Scroll edge changed {changed} samples behind the accessory");
+                    ensure!(
+                        changed > 120,
+                        "The scroll edge is not visible behind the bar"
+                    );
+                }
+                self.hit("edge-style", 0)?;
+
+                self.hit("travel-tabs", 2)?;
+                ensure!(self.gallery().reading.tab == 2);
+                let wide = self.rect("travel-tabs-dock", 1)?;
+                let pos = self.at("travel-read", 0)?;
+                let outer = self.gallery().document.scroll.offset();
+                let turn = |d: &mut Driver<'_>, n| {
+                    d.dispatch(Pointer::Move, pos);
+                    d.draw(0.016);
+                    d.w.dispatch_event(
+                        PlatformInput::Scroll(ScrollEvent {
+                            position: pos,
+                            delta: ScrollDelta::Lines(point(0., n)),
+                            ..Default::default()
+                        }),
+                        d.cx,
+                    );
+                };
+                turn(self, -5.);
+                self.settle();
+                let small = self.rect("travel-tabs-dock", 1)?;
+                let acc = self.rect("travel-tabs-dock", 0)?;
+                ensure!(
+                    self.gallery().reading.scroll.offset().y < px(-24.)
+                        && self.gallery().document.scroll.offset() == outer
+                );
+                ensure!(
+                    small.size.width <= px(59.) && small.right() < acc.left(),
+                    "Dock not minimized {small:?}"
+                );
+                self.save("example-minimized")?;
+                self.hit("next-stop", 0)?;
+                ensure!(self.gallery().reading.current == 1);
+                self.hit("travel-tabs-dock", 1)?;
+                ensure!(self.rect("travel-tabs-dock", 1)?.size.width == wide.size.width);
+                turn(self, -5.);
+                self.draw(0.04);
+                self.draw(0.065);
+                self.draw(0.018);
+                turn(self, 4.);
+                self.settle();
+                ensure!(
+                    self.rect("travel-tabs-dock", 1)?.size.width == wide.size.width,
+                    "Short reversal left the tab bar minimized"
+                );
+                self.hit("travel-read", 0)?;
+                self.key("end")?;
+                self.settle();
+                ensure!(self.rect("travel-tabs-dock", 1)?.size.width < px(60.));
+                self.key("home")?;
+                self.settle();
+                ensure!(
+                    self.gallery().reading.scroll.offset().y == px(0.)
+                        && self.rect("travel-tabs-dock", 1)?.size.width == wide.size.width
+                );
+            }
+            Demo::Picker => {
+                let before = self.rect("latency-bars", 0)?;
+                self.hit("latency-picker", 0)?;
+                self.save("example-hints")?;
+                ensure!(
+                    before == self.rect("latency-bars", 0)?,
+                    "The popup displaced the reading"
+                );
+                self.key("up")?;
+                self.key("escape")?;
+                self.settle();
+                ensure!(self.gallery().selection.metric == 4);
+                self.hit("latency-picker", 0)?;
+                self.hit("sheet-options", 1)?;
+                ensure!(
+                    self.gallery().selection.metric == 1
+                        && before == self.rect("latency-bars", 0)?
+                );
+                self.hit("latency-help", 0)?;
+                ensure!(self.gallery().selection.notes);
+                self.save("example-popover")?;
+                self.key("escape")?;
+                self.settle();
+                self.hit("latency-missing", 1)?;
+                ensure!(!self.gallery().selection.notes && self.gallery().selection.missing);
+            }
+            Demo::Segments => {
+                let a = self.at("visit-period", 1)?;
+                let b = self.at("visit-period", 2)?;
+                self.dispatch(Pointer::Down, a);
+                self.draw(0.03);
+                self.dispatch(Pointer::Drag, b);
+                self.draw(0.09);
+                self.key("escape")?;
+                self.dispatch(Pointer::Up, b);
+                self.settle();
+                ensure!(self.gallery().selection.period == 1);
+                self.hit("visit-period", 2)?;
+                self.hit("visit-view", 2)?;
+                self.hit("lock-period", 1)?;
+                self.hit("visit-view", 0)?;
+                self.hit("visit-period", 0)?;
+                let s = &self.gallery().selection;
+                ensure!(
+                    s.period == 2 && s.mode == 2 && s.lock,
+                    "Locked segment activated"
+                );
+                self.save("example-locked")?;
+            }
+            Demo::Switches => {
+                let rail = self.rect("volume-slider", 0)?;
+                let a = rail.center();
+                let b = point(rail.right() - px(12.), a.y);
+                self.dispatch(Pointer::Down, a);
+                self.draw(0.03);
+                self.dispatch(Pointer::Drag, b);
+                self.draw(0.12);
+                ensure!(self.gallery().selection.level > 0.9);
+                self.key("escape")?;
+                self.dispatch(Pointer::Up, b);
+                self.settle();
+                ensure!((self.gallery().selection.level - 0.65).abs() < 0.001);
+                self.hit("volume-slider", 0)?;
+                self.key("right")?;
+                self.hit("volume-mute", 1)?;
+                ensure!(
+                    self.gallery().selection.muted
+                        && (self.gallery().selection.level - 0.55).abs() < 0.01
+                );
             }
             _ => return Ok(false),
         }

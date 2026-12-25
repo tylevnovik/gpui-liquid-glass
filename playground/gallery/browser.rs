@@ -9,6 +9,7 @@ pub(super) struct Browser {
     pub selection: Selection,
     pub reverse: bool,
     pub large: bool,
+    pub as_outline: bool,
     pub expanded: BTreeSet<SharedString>,
     pub folder: SharedString,
 }
@@ -18,6 +19,7 @@ impl Default for Browser {
             selection: Selection::default(),
             reverse: false,
             large: false,
+            as_outline: false,
             expanded: ["Journal".into()].into(),
             folder: "Journal".into(),
         }
@@ -98,6 +100,25 @@ pub(super) fn landscape(index: usize) -> Div {
 }
 
 impl Browser {
+    fn entries(&self) -> [OutlineItem; 3] {
+        let b = self;
+        let leaf = |label| b.tree(label, vec![]);
+        [
+            b.tree(
+                "Journal",
+                vec![
+                    b.tree("Coast", vec![leaf("Dune trail"), leaf("North beach")]),
+                    leaf("Packing list"),
+                    leaf("Reading list"),
+                ],
+            ),
+            b.tree(
+                "Field notes",
+                vec![leaf("Spring observations"), leaf("Summer observations")],
+            ),
+            b.tree("Archive", vec![leaf("Last year")]),
+        ]
+    }
     fn order(&self) -> [&'static str; 8] {
         let mut order = ART.map(|(name, _)| name);
         if self.reverse {
@@ -173,25 +194,66 @@ impl Gallery {
             )
             .child(grid)
     }
+    pub(super) fn columns_demo(&self, p: Palette, cx: &Context<Self>) -> Div {
+        let b = &self.browser;
+        let f = Form::new(p);
+        let switch = Tabs::labels(
+            "folder-style",
+            p,
+            [
+                ("Columns", !b.as_outline, false),
+                ("Outline", b.as_outline, true),
+            ],
+            false,
+            cx.listener(|g, &on, _, cx| {
+                g.browser.as_outline = on;
+                if on {
+                    let keys = OutlineItem::selected_ancestors(&g.browser.entries());
+                    g.browser.expanded.extend(keys);
+                }
+                cx.notify()
+            }),
+        );
+        let title = row()
+            .child(bold("Notebooks", 16., p.ink))
+            .child(gap())
+            .child(switch);
+        if b.as_outline {
+            return f.stack().child(title).child(self.outline_demo(p, cx));
+        }
+        let detail = col()
+            .size_full()
+            .gap(px(12.))
+            .items_center()
+            .justify_center()
+            .child(
+                div()
+                    .w_full()
+                    .max_w(px(230.))
+                    .child(landscape(b.folder.len() % ART.len())),
+            )
+            .child(bold(b.folder.clone(), 15., p.ink).truncate())
+            .child(f.hint("Illustrated note"));
+        let browser = glass::ColumnView::new(
+            "columns",
+            "Notebooks",
+            b.entries(),
+            cx.listener(|g, key: &SharedString, _, cx| {
+                g.browser.folder = key.clone();
+                cx.notify()
+            }),
+        )
+        .column_width(182.)
+        .preview(detail);
+        f.stack()
+            .child(title)
+            .child(div().w_full().h(px(308.)).child(browser))
+            .child(f.hint(format!("Selected  ·  {}", b.folder)))
+    }
     pub(super) fn outline_demo(&self, p: Palette, cx: &Context<Self>) -> Div {
         let f = Form::new(p);
         let b = &self.browser;
-        let leaf = |label| b.tree(label, vec![]);
-        let entries = [
-            b.tree(
-                "Journal",
-                vec![
-                    b.tree("Coast", vec![leaf("Dune trail"), leaf("North beach")]),
-                    leaf("Packing list"),
-                    leaf("Reading list"),
-                ],
-            ),
-            b.tree(
-                "Field notes",
-                vec![leaf("Spring observations"), leaf("Summer observations")],
-            ),
-            b.tree("Archive", vec![leaf("Last year")]),
-        ];
+        let entries = b.entries();
         let tree = OutlineView::new(
             "directory",
             "Notebook folders",

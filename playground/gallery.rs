@@ -32,9 +32,11 @@ mod layout;
 mod navigation;
 mod panels;
 mod paste;
+mod reading;
 mod refresh;
 #[cfg(feature = "capture")]
 mod replay;
+mod selection;
 mod settings;
 mod sharing;
 mod typography;
@@ -127,6 +129,8 @@ pub(super) struct Gallery {
     format: format::Typeset,
     chooser: imports::Chooser,
     paste: paste::PasteSample,
+    reading: reading::Reading,
+    selection: selection::SelectionDemo,
     rank: Option<usize>,
     ascending: bool,
     drop_tab: usize,
@@ -245,6 +249,8 @@ impl Gallery {
             format: format::Typeset::new(w, cx),
             chooser: imports::Chooser::default(),
             paste: paste::PasteSample::default(),
+            reading: reading::Reading::default(),
+            selection: selection::SelectionDemo::default(),
             rank: None,
             ascending: false,
             drop_tab: 0,
@@ -401,6 +407,11 @@ impl Gallery {
             Demo::Photos => self.choose_picture(p, cx),
             Demo::Documents => self.document_demo(p, cx),
             Demo::Paste => self.paste_demo(p, cx),
+            Demo::Columns => self.columns_demo(p, cx),
+            Demo::Scrolling => self.scrolling_demo(width, w, p, cx),
+            Demo::Picker => self.picker_demo(p, cx),
+            Demo::Segments => self.segments_demo(p, cx),
+            Demo::Switches => self.switches_demo(width, p, cx),
             Demo::Shell => self.shell(width, p, cx),
         }
     }

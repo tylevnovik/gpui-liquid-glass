@@ -12,6 +12,7 @@ use crate::{
     },
 };
 use gpui_kit as gpui;
+use gpui_kit::base::A11yDisabledExt;
 use gpui_kit::{prelude::*, *};
 use std::rc::Rc;
 
@@ -104,11 +105,17 @@ impl Track {
     }
 }
 
+enum Item {
+    Heading(AnyElement),
+    Tab(Box<Stateful<Div>>),
+}
+
 #[derive(gpui::IntoElement)]
 pub struct Tabs {
+    disabled: bool,
     id: &'static str,
     group: Div,
-    items: Vec<AnyElement>,
+    items: Vec<Item>,
     commands: Vec<Option<Choose>>,
     active: Option<usize>,
     vertical: bool,
@@ -128,6 +135,7 @@ impl Tabs {
     pub fn new(id: &'static str, group: Div) -> Self {
         Self {
             id,
+            disabled: false,
             group: group.relative().flex_shrink_0(),
             items: vec![],
             commands: vec![],
@@ -148,6 +156,20 @@ impl Tabs {
         waiting: bool,
         choose: impl Fn(&C, &mut Window, &mut App) + 'static,
     ) -> Div {
+        row()
+            .flex_shrink_0()
+            .child(Self::segments(id, p, items, waiting, choose))
+    }
+
+    /// Text segments with optional whole-control disabling. The waiting flag
+    /// keeps a selection visible while the host adopts a pending value.
+    pub fn segments<L: Into<SharedString>, C: 'static>(
+        id: &'static str,
+        p: Palette,
+        items: impl IntoIterator<Item = (L, bool, C)>,
+        waiting: bool,
+        choose: impl Fn(&C, &mut Window, &mut App) + 'static,
+    ) -> Self {
         let mut group = Self::new(
             id,
             row()
@@ -178,7 +200,14 @@ impl Tabs {
                 move |_, w, cx| apply(&cmd, w, cx),
             );
         }
-        row().flex_shrink_0().child(group)
+        group
+    }
+
+    /// Ignore pointer, keyboard and accessibility activation. The active item
+    /// still supplies the resting lens position.
+    pub fn disabled(mut self, disabled: bool) -> Self {
+        self.disabled = disabled;
+        self
     }
 
     /// A full-width segmented control with equally sized icon and label tabs.
@@ -263,7 +292,7 @@ impl Tabs {
     }
 
     pub fn heading(&mut self, body: Div) {
-        self.items.push(body.into_any_element());
+        self.items.push(Item::Heading(body.into_any_element()));
         self.commands.push(None);
     }
 
@@ -276,20 +305,10 @@ impl Tabs {
         if selected {
             self.active = Some(self.items.len());
         }
-        let choose: Choose = Rc::new(choose);
-        self.commands.push(Some(choose.clone()));
-        self.items.push(
-            body.cursor_pointer()
-                .role(Role::Tab)
-                .aria_selected(selected)
-                .on_click(move |ev, w, cx| {
-                    // Mouse selection commits once on release, even across slots.
-                    if !matches!(ev, ClickEvent::Mouse(_)) {
-                        choose(&(), w, cx);
-                    }
-                })
-                .into_any_element(),
-        );
+        self.commands.push(Some(Rc::new(choose)));
+        self.items.push(Item::Tab(Box::new(
+            body.role(Role::Tab).aria_selected(selected),
+        )));
     }
 }
 
@@ -404,7 +423,11 @@ impl RenderOnce for Tabs {
             Track::default()
         });
         let (hover, frame) = state.update(cx, |t, cx| {
-            if !self.waiting {
+            if self.disabled {
+                t.hover = None;
+                t.cancel(cx);
+            }
+            if self.disabled || !self.waiting {
                 t.pending = None;
             }
             let slot = t
@@ -532,7 +555,30 @@ impl RenderOnce for Tabs {
                     .opacity(clear);
             }
         }
+        let disabled = self.disabled;
         let commands = Rc::new(self.commands);
+        let faces = commands.clone();
+        let items = self
+            .items
+            .into_iter()
+            .zip(faces.iter())
+            .map(|(item, command)| match item {
+                Item::Heading(body) => body,
+                Item::Tab(body) => {
+                    let choose = command.clone().expect("Tab has an action");
+                    (*body)
+                        .when(!disabled, |d| {
+                            d.cursor_pointer().on_click(move |ev, w, cx| {
+                                // Mouse selection commits once on release, even across slots.
+                                if !matches!(ev, ClickEvent::Mouse(_)) {
+                                    choose(&(), w, cx)
+                                }
+                            })
+                        })
+                        .a11y_disabled(disabled)
+                        .into_any_element()
+                }
+            });
         let keys = commands.clone();
         let active = self.active;
         let key_state = state.clone();
@@ -573,122 +619,133 @@ impl RenderOnce for Tabs {
             })
             .id(self.id)
             .role(Role::TabList)
-            .focusable()
-            .tab_stop(true)
-            .focus_visible(|s| s.shadow(focus_ring(p.blue)))
-            .on_key_down(move |e, w, cx| {
-                if key_state.read(cx).held.is_some() {
-                    if e.keystroke.key == "escape" {
-                        key_state.update(cx, |t, cx| t.cancel(cx));
-                        cx.stop_propagation();
-                    }
-                    return;
-                }
-                let key = e.keystroke.key.as_str();
-                let mut items = keys
-                    .iter()
-                    .enumerate()
-                    .filter_map(|(i, c)| c.as_ref().map(|choose| (i, choose)));
-                let next = match key {
-                    "home" => items.next(),
-                    "end" => items.next_back(),
-                    "left" if !vertical => items.rfind(|(i, _)| active.is_none_or(|a| *i < a)),
-                    "up" if vertical => items.rfind(|(i, _)| active.is_none_or(|a| *i < a)),
-                    "right" if !vertical => items.find(|(i, _)| active.is_none_or(|a| *i > a)),
-                    "down" if vertical => items.find(|(i, _)| active.is_none_or(|a| *i > a)),
-                    "enter" | "space" if active.is_none() => items.next(),
-                    _ => return,
-                };
-                w.prevent_default();
-                cx.stop_propagation();
-                if let Some((i, choose)) = next
-                    && active != Some(i)
-                {
-                    key_state.update(cx, |t, cx| {
-                        if let (Some(scroll), Some(Some(slot))) = (&self.reveal, t.slots.get(i)) {
-                            let viewport = scroll.bounds();
-                            let start = if vertical {
-                                t.rail.top()
-                            } else {
-                                t.rail.left()
-                            } + px(slot.start);
-                            let end = start + px(slot.length);
-                            let (a, b) = if vertical {
-                                (viewport.top(), viewport.bottom())
-                            } else {
-                                (viewport.left(), viewport.right())
-                            };
-                            let shift = (a - start).max(px(0.)) + (b - end).min(px(0.));
-                            let mut offset = scroll.offset();
-                            if vertical {
-                                offset.y += shift
-                            } else {
-                                offset.x += shift
+            .when(disabled, |d| d.opacity(0.48))
+            .when(!disabled, |d| {
+                d.focusable()
+                    .tab_stop(true)
+                    .focus_visible(|s| s.shadow(focus_ring(p.blue)))
+                    .on_key_down(move |e, w, cx| {
+                        if key_state.read(cx).held.is_some() {
+                            if e.keystroke.key == "escape" {
+                                key_state.update(cx, |t, cx| t.cancel(cx));
+                                cx.stop_propagation();
                             }
-                            scroll.set_offset(offset);
+                            return;
                         }
-                        t.pending = Some(i);
-                        t.motion.press();
-                        cx.notify();
-                    });
-                    choose(&(), w, cx);
-                }
+                        let key = e.keystroke.key.as_str();
+                        let mut items = keys
+                            .iter()
+                            .enumerate()
+                            .filter_map(|(i, c)| c.as_ref().map(|choose| (i, choose)));
+                        let next = match key {
+                            "home" => items.next(),
+                            "end" => items.next_back(),
+                            "left" if !vertical => {
+                                items.rfind(|(i, _)| active.is_none_or(|a| *i < a))
+                            }
+                            "up" if vertical => items.rfind(|(i, _)| active.is_none_or(|a| *i < a)),
+                            "right" if !vertical => {
+                                items.find(|(i, _)| active.is_none_or(|a| *i > a))
+                            }
+                            "down" if vertical => {
+                                items.find(|(i, _)| active.is_none_or(|a| *i > a))
+                            }
+                            "enter" | "space" if active.is_none() => items.next(),
+                            _ => return,
+                        };
+                        w.prevent_default();
+                        cx.stop_propagation();
+                        if let Some((i, choose)) = next
+                            && active != Some(i)
+                        {
+                            key_state.update(cx, |t, cx| {
+                                if let (Some(scroll), Some(Some(slot))) =
+                                    (&self.reveal, t.slots.get(i))
+                                {
+                                    let viewport = scroll.bounds();
+                                    let start = if vertical {
+                                        t.rail.top()
+                                    } else {
+                                        t.rail.left()
+                                    } + px(slot.start);
+                                    let end = start + px(slot.length);
+                                    let (a, b) = if vertical {
+                                        (viewport.top(), viewport.bottom())
+                                    } else {
+                                        (viewport.left(), viewport.right())
+                                    };
+                                    let shift = (a - start).max(px(0.)) + (b - end).min(px(0.));
+                                    let mut offset = scroll.offset();
+                                    if vertical {
+                                        offset.y += shift
+                                    } else {
+                                        offset.x += shift
+                                    }
+                                    scroll.set_offset(offset);
+                                }
+                                t.pending = Some(i);
+                                t.motion.press();
+                                cx.notify();
+                            });
+                            choose(&(), w, cx);
+                        }
+                    })
+                    .on_hover(w.listener_for(&state, |t, over: &bool, _, cx| {
+                        if !over && t.hover.take().is_some() {
+                            cx.notify();
+                        }
+                    }))
+                    .on_mouse_down(
+                        MouseButton::Left,
+                        w.listener_for(&state, move |t, e: &MouseDownEvent, _, cx| {
+                            let at = axis(e.position - t.rail.origin, vertical);
+                            if t.begin(at) {
+                                cx.notify();
+                            }
+                        }),
+                    )
+                    .on_mouse_move(w.listener_for(&state, move |t, e: &MouseMoveEvent, _, cx| {
+                        let at = axis(e.position - t.rail.origin, vertical);
+                        if t.held.is_none() {
+                            let next = t.index(at);
+                            if t.hover != next {
+                                t.hover = next;
+                                cx.notify();
+                            }
+                        } else if !captured && e.pressed_button == Some(MouseButton::Left) {
+                            // A move may arrive before the first repaint after down.
+                            t.follow(e.position, vertical, cx);
+                        }
+                    }))
+                    .on_mouse_up(MouseButton::Left, move |ev, w, cx| {
+                        let ix = release.update(cx, |t, cx| {
+                            t.held?;
+                            t.follow(ev.position, vertical, cx);
+                            let at = axis(ev.position - t.rail.origin, vertical);
+                            t.pending = t.index(at);
+                            if let Some(slot) = t.pending.and_then(|i| t.destination(i)) {
+                                t.motion.release(slot.start + slot.length * 0.5);
+                            }
+                            t.cancel(cx);
+                            t.pending
+                        });
+                        if let Some(i) = ix
+                            && let Some(Some(choose)) = commands.get(i)
+                        {
+                            cx.stop_propagation();
+                            choose(&(), w, cx);
+                        }
+                    })
+                    .on_mouse_up_out(
+                        MouseButton::Left,
+                        w.listener_for(&state, |t, _, _, cx| t.cancel(cx)),
+                    )
+                    .on_mouse_exit(w.listener_for(&state, |t, _, _, cx| t.cancel(cx)))
             })
-            .on_hover(w.listener_for(&state, |t, over: &bool, _, cx| {
-                if !over && t.hover.take().is_some() {
-                    cx.notify();
-                }
-            }))
-            .on_mouse_down(
-                MouseButton::Left,
-                w.listener_for(&state, move |t, e: &MouseDownEvent, _, cx| {
-                    let at = axis(e.position - t.rail.origin, vertical);
-                    if t.begin(at) {
-                        cx.notify();
-                    }
-                }),
-            )
-            .on_mouse_move(w.listener_for(&state, move |t, e: &MouseMoveEvent, _, cx| {
-                let at = axis(e.position - t.rail.origin, vertical);
-                if t.held.is_none() {
-                    let next = t.index(at);
-                    if t.hover != next {
-                        t.hover = next;
-                        cx.notify();
-                    }
-                } else if !captured && e.pressed_button == Some(MouseButton::Left) {
-                    // A move may arrive before the first repaint after down.
-                    t.follow(e.position, vertical, cx);
-                }
-            }))
-            .on_mouse_up(MouseButton::Left, move |ev, w, cx| {
-                let ix = release.update(cx, |t, cx| {
-                    t.held?;
-                    t.follow(ev.position, vertical, cx);
-                    let at = axis(ev.position - t.rail.origin, vertical);
-                    t.pending = t.index(at);
-                    if let Some(slot) = t.pending.and_then(|i| t.destination(i)) {
-                        t.motion.release(slot.start + slot.length * 0.5);
-                    }
-                    t.cancel(cx);
-                    t.pending
-                });
-                if let Some(i) = ix
-                    && let Some(Some(choose)) = commands.get(i)
-                {
-                    cx.stop_propagation();
-                    choose(&(), w, cx);
-                }
-            })
-            .on_mouse_up_out(
-                MouseButton::Left,
-                w.listener_for(&state, |t, _, _, cx| t.cancel(cx)),
-            )
-            .on_mouse_exit(w.listener_for(&state, |t, _, _, cx| t.cancel(cx)))
             .child(base)
             .child(thumb)
             .child(raised)
-            .children(self.items)
+            .children(items)
             .when(captured, |d| {
                 d.child(drag_events(move |at, _, cx| {
                     state.update(cx, |t, cx| match at {
@@ -697,6 +754,7 @@ impl RenderOnce for Tabs {
                     });
                 }))
             })
+            .a11y_disabled(disabled)
     }
 }
 

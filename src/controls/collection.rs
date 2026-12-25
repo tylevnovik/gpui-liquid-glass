@@ -1,6 +1,8 @@
 //! Small collections and outlines. Items own their content, the host owns
 //! selection. Use a virtual list or a paged data source for large datasets.
 use super::*;
+mod columns;
+pub use columns::ColumnView;
 use std::collections::BTreeSet;
 
 struct ItemState {

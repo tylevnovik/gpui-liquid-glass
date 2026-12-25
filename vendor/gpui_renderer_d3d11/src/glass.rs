@@ -120,6 +120,15 @@ pub fn effect(radius: f32, saturation: f32) -> Background {
     .color_space(ColorSpace::Oklab)
 }
 
+/// Directional scroll edge. 0..=3 stand for top, bottom, left and right.
+/// The optional hard edge keeps the same blur up to its boundary.
+pub fn scroll_edge(side:u8, hard:bool)->Background{
+    solid_background(Hsla{
+        h:HUE,s:0.5+0.0125*side.min(3)as f32,
+        l:if hard{0.55}else{0.45},a:1.,
+    }).color_space(ColorSpace::Oklab)
+}
+
 /// Merged circular controls. Position and count travel on a borderless quad.
 pub fn group(dark: bool, spacing: f32) -> Background {
     solid_background(Hsla {

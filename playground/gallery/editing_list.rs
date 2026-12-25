@@ -15,6 +15,7 @@ pub(super) struct Inbox {
     pub albums: Vec<usize>,
     pub favorites: [bool; 4],
     pub selected: Option<usize>,
+    pub cover: Option<usize>,
     undo: Vec<(usize, usize, bool)>,
 }
 impl Default for Inbox {
@@ -23,6 +24,7 @@ impl Default for Inbox {
             albums: (0..ALBUMS.len()).collect(),
             favorites: [false, true, false, false],
             selected: Some(1),
+            cover: None,
             undo: vec![],
         }
     }
@@ -30,6 +32,7 @@ impl Default for Inbox {
 #[derive(Clone, Copy)]
 enum Action {
     Star,
+    Cover,
     Delete,
 }
 impl Inbox {
@@ -52,6 +55,7 @@ impl Inbox {
                 self.albums.insert(index, i);
             }
             ListEdit::Command(_, Action::Star) => self.favorites[i] = !self.favorites[i],
+            ListEdit::Command(_, Action::Cover) => self.cover = Some(i),
             ListEdit::Command(_, Action::Delete) => {
                 self.albums.remove(at);
                 let chosen = self.selected == Some(i);
@@ -83,13 +87,18 @@ impl Gallery {
                     if starred { Icon::StarFill } else { glyph },
                     if starred { p.amber } else { p.card[i] },
                 )
-                .subtitle(detail)
+                .subtitle(if s.cover == Some(i) {
+                    format!("Cover  ·  {detail}")
+                } else {
+                    detail.into()
+                })
                 .selected(s.selected == Some(i))
                 .action(SwipeAction::new(
                     if starred { "Unstar" } else { "Star" },
                     if starred { Icon::StarOff } else { Icon::Star },
                     Action::Star,
                 ))
+                .action(SwipeAction::new("Set as cover", Icon::Image, Action::Cover))
                 .action(SwipeAction::new("Delete", Icon::Trash, Action::Delete).destructive())
         });
         let albums = EditableList::new(

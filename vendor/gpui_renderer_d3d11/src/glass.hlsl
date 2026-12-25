@@ -210,7 +210,13 @@ float4 glass_pixel(Quad q, float2 pos) {
     // A feathered scroll edge keeps lines legible beneath the floating controls.
     // Zero at the seam so the edge disappears completely into the document.
     [branch] if (kind == 4) {
-        float y = saturate(local.y / q.bounds.size.y);
+        bool custom=tag.l>.4&&tag.l<.6;
+        bool hard=custom&&tag.l>.5;
+        int side=custom?int(round((tag.s-.5)*80.)):0;
+        float2 uv=saturate(local/max(q.bounds.size,1.));
+        float y=side<2?uv.y:uv.x;
+        if (side==1||side==3) y=1.-y;
+        if(hard) y=0.;
         // Bilinear taps cover the glyph strokes continuously, so the
         // approaching text dissolves without leaving shifted duplicates.
         static const float offsets[7] = {-5.36,-3.41,-1.46,0.,1.46,3.41,5.36};
@@ -224,6 +230,10 @@ float4 glass_pixel(Quad q, float2 pos) {
             }
         }
         float3 paper = dark ? float3(19.,19.,21.)/255. : float3(246.,246.,248.)/255.;
+        if(custom){
+            float4 tone=hsla_to_rgba(q.border_color);
+            return float4(lerp(frost,tone.rgb,tone.a*(1.-.27*y)),tag.a*(1.-smoothstep(.48,1.,y)));
+        }
         return float4(lerp(frost,paper,.93-.44*y), tag.a*(1.-smoothstep(.38,1.,y)));
     }
 
