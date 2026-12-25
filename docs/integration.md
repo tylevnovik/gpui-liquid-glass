@@ -1,0 +1,74 @@
+# Use the library in an application
+
+[Back to the Playground](../README.md) · [Component recipes](components.md) · [Verification](verification.md)
+
+The supported configuration is Windows x64, Rust stable with the MSVC toolchain and a Windows SDK that includes `fxc.exe`. The SDK's shader compiler is also needed for release builds. The project builds directly from a checkout. The package currently has `publish = false`.
+
+## Start a separate application
+
+Clone the project and open PowerShell in its directory. The following command creates a new sibling folder. It leaves existing folders alone. Paths in the manifest are relative, so place the application on the same drive.
+
+```powershell
+./scripts/new-app.ps1 ../my-glass-app -Name my-glass-app
+Set-Location ../my-glass-app
+cargo run
+```
+
+The generated app includes a local `AGENTS.md`, Cargo configuration and the [Backdrop example](../examples/quick_start.rs) as `src/main.rs`. Change the scene and click **Apply** to distinguish a draft value from a committed setting. Commit the new application's own `Cargo.lock` after resolving dependencies. Keep a sibling checkout of the library at the same revision for reproducible builds.
+
+![Backdrop starter with a sunset preview over the Tide scene](media/starter.png)
+
+## Integrate an existing Cargo workspace
+
+This example assumes the library is checked out next to the application. Put the dependency in the application package. Put the patch in the **top-level workspace manifest**, relative to that manifest. Cargo ignores patches declared only inside a dependency.
+
+```toml
+[dependencies]
+gpui-liquid-glass = { path = "../gpui-liquid-glass" }
+
+[patch.crates-io]
+gpui_renderer_d3d11 = { path = "../gpui-liquid-glass/vendor/gpui_renderer_d3d11" }
+```
+
+Import GPUI Kit through `gpui_liquid_glass::gpui` to avoid duplicate GPUI types. Start with a single window.
+
+```rust
+use gpui_liquid_glass::{
+    Palette, Settings, components::{bold, col},
+    gpui::{prelude::*, *}, surfaces::{Scene, panel},
+};
+
+struct Welcome;
+
+impl Render for Welcome {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let p = Palette::get(cx);
+        col().size_full().items_center().justify_center()
+            .bg(Scene::Tide.background(p))
+            .child(panel(p).child(bold("Hello, glass", 24., p.ink)))
+    }
+}
+
+fn main() {
+    gpui_liquid_glass::run("Welcome", Settings::default(), |_, _| Welcome);
+}
+```
+
+Use `cargo tree -i gpui_renderer_d3d11` to verify that the platform and the library both resolve to the same patched 0.3.0 directory. Missing `glass` imports usually mean that Cargo selected the registry renderer. Check the root patch before updating a lock file.
+
+## Custom windows
+
+The default `run` helper initializes GPUI Kit, registers the bundled icon catalog, hosts a single view in `Root` and installs Windows appearance preferences. For custom caption controls, see [the Playground entry point](../playground/main.rs). Initialize GPUI Kit, register `AllAssets` and call `appearance::install` when the first window is ready. The application owns its root, focus, resize handling and shutdown.
+
+The appearance configuration and optical tuning are shared. Treat them as one active configuration per application. `Tuning::apply` updates the next frame across open windows, and the D3D11 renderer reads a process-wide optical snapshot. Copy Rust in the Playground exports the six tuning values. The selected background, shape and session presets are application state and stay local.
+
+## Troubleshooting
+
+| Symptom | What to check |
+| --- | --- |
+| Shader build fails | Install the Windows SDK with Visual Studio C++ Build Tools. If detection misses it, point `GPUI_FXC_PATH` at the SDK's x64 `fxc.exe`. |
+| Old shaders after a change | Unset an obsolete `GPUI_SHADERS_DIR` override. The checked-in build script tracks both HLSL includes. |
+| Motion snaps immediately | The default tracks Windows animation preferences. Use the Playground's **Animate** switch for a session override. |
+| Solid surfaces | Check high contrast, system transparency and `GPUI_DISABLE_DIRECT_COMPOSITION`. Read `appearance::current(cx).reason`. Keep the fallback usable. |
+| A popup is under a custom title bar | Set `.top_inset(height)` on the picker and pass its scroller with `.track_scroll(&handle)`. |
+| Capture produces a 1×1 surface | Await `capture::resize` before reading the window. Check minimum dimensions. Use a Windows desktop session with D3D11 available. |

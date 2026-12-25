@@ -1,0 +1,77 @@
+# GPUI Liquid Glass
+
+**An Apple Liquid Glass–inspired design system for native Windows applications, built with Rust and GPUI.**
+
+[简体中文](README.zh-CN.md) · [Download for Windows x64](https://github.com/tylevnovik/gpui-liquid-glass/releases/download/v0.1.0/gpui-liquid-glass-v0.1.0-windows-x86_64.zip) · [Run the Playground](#run-the-playground) · [Build an app](docs/integration.md) · [Components](docs/components.md) · [Agent guide](AGENTS.md)
+
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/media/playground.png">
+  <img alt="A glass lens magnifies the live type underneath it and rebounds after release. The inspector exposes six optical and spring controls." src="docs/media/lens.webp" width="100%">
+</picture>
+
+[Watch the 19-second demo](docs/media/playground.mp4) · [Still image](docs/media/playground.png) · [How it was recorded](docs/verification.md#reproduce-the-readme-film)
+
+Drag the lens across a letter. Switch to the grid, turn refraction down to zero, then bring it back. The same-window Direct3D 11 renderer samples the pixels that have already been drawn. The type under the lens bends. Labels painted above it stay sharp.
+
+This is an independent implementation for Windows. It uses its own shaders and spring settings. It has no affiliation with Apple.
+
+## Run the Playground
+
+**Portable build** · [Download the ZIP](https://github.com/tylevnovik/gpui-liquid-glass/releases/download/v0.1.0/gpui-liquid-glass-v0.1.0-windows-x86_64.zip) and compare its [SHA-256](https://github.com/tylevnovik/gpui-liquid-glass/releases/download/v0.1.0/gpui-liquid-glass-v0.1.0-windows-x86_64.zip.sha256). Extract the folder and open `glass-playground.exe`. It also contains `files.exe` and `quick_start.exe`. No toolchain is needed. The portable executables are unsigned.
+
+**From source** · Use Windows x64, Rust stable for MSVC, Visual Studio C++ Build Tools and a Windows SDK with `fxc.exe`. Run these commands from PowerShell.
+
+```powershell
+git clone https://github.com/tylevnovik/gpui-liquid-glass.git
+cd gpui-liquid-glass
+cargo run --locked --release
+```
+
+- **Lens** lets you drag a circle, tile or capsule over four backgrounds. Press and reverse direction to see the surface deform. Release to let it settle.
+- **Inspector** changes refraction, blur radius, highlights, dispersion, stiffness and damping in real time. **Copy Rust** exports the six values as an application-ready `Tuning` expression.
+- **Controls** lets you try the anchored picker, compare four presets, save a new one for the session, change appearance and switch to solid surfaces.
+
+The app respects Windows animation and transparency settings by default. If the lens snaps into place, turn on **Animate** to try the springs. High contrast or disabled transparency can select solid controls.
+
+## Build something with it
+
+```powershell
+# A single view with preview and commit
+cargo run --locked --example quick_start
+
+# A read-only browser starting in this repository
+cargo run --locked --example files -- .
+
+# A standalone Cargo project next to this checkout
+./scripts/new-app.ps1 ../my-glass-app -Name my-glass-app
+cargo run --manifest-path ../my-glass-app/Cargo.toml
+```
+
+For an existing project, follow [the integration guide](docs/integration.md). The **consumer workspace root** must select the included `gpui_renderer_d3d11` patch. The generator takes care of both Cargo entries.
+
+### A reference app built from the repository alone
+
+A coding agent with no previous conversation received the library, a quick example and guides, then built [Files](examples/files/README.md) without changing the library. It supports real directory navigation, six sort orders, live search, list and grid views, keyboard navigation and bounded text previews. [Read the test notes](docs/agent-review.md) or [run the replay](examples/files/replay.rs).
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/media/files-dark.png">
+  <img alt="Files browsing a synthetic Field journal directory, with a sidebar, a virtualized file view and a details pane" src="docs/media/files-light.png" width="100%">
+</picture>
+
+[Light grid](docs/media/files-light.png) · [Dark list](docs/media/files-dark.png) · [Smallest example](examples/quick_start.rs)
+
+## Explore the implementation
+
+| Area | Start here |
+| --- | --- |
+| Rendering | [Renderer patch](vendor/gpui_renderer_d3d11/README.md) · [Surface shaders](vendor/gpui_renderer_d3d11/src/glass.hlsl) · [Free lens](vendor/gpui_renderer_d3d11/src/loupe.hlsl) |
+| Motion | [Deformable selection](src/motion/liquid.rs) · [Menu springs](src/motion/menu.rs) · [Tuning notes and failed experiments](docs/tuning.md) |
+| Components | [Recipes](docs/components.md) · [Buttons and palette](src/components.rs) · [Rails and switches](src/tabs.rs) · [Picker](src/components/picker.rs) |
+| Design | [Spacing, materials and motion](docs/design.md) · [Appearance](src/appearance.rs) · [Session presets](playground/presets.rs) |
+| Development | [AGENTS.md](AGENTS.md) · [Native checks and recording](docs/verification.md) · [Integration](docs/integration.md) |
+
+The optical path is Windows D3D11 only. GPUI Kit is pinned to 1.0.0 and the renderer to 0.3.0. The API is evolving. Use this source checkout and its lock file. The optional `capture` feature enables application-window readback for tests and documentation. The normal renderer keeps backdrop copies on the GPU.
+
+## License
+
+[Apache-2.0](LICENSE). Includes a modified [GPUI renderer](vendor/gpui_renderer_d3d11/LICENSE-APACHE). Icons are supplied by GPUI Kit Assets. See [NOTICE](NOTICE) and the [Lucide and Feather notices](docs/LICENSE-LUCIDE).

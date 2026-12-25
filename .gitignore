@@ -1,0 +1,15 @@
+/target/
+**/target/
+/captures/
+/dist/
+*.pdb
+*.exe
+*.log
+*.user
+.env
+.vs/
+.idea/
+.DS_Store
+Thumbs.db
+__pycache__/
+*.pyc

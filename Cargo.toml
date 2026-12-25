@@ -1,0 +1,41 @@
+[package]
+name = "gpui-liquid-glass"
+version = "0.1.0"
+edition = "2024"
+description = "An Apple Liquid Glass-inspired design system for native Windows applications, built with Rust and GPUI."
+license = "Apache-2.0"
+repository = "https://github.com/tylevnovik/gpui-liquid-glass"
+publish = false
+default-run = "glass-playground"
+
+[lib]
+path = "src/lib.rs"
+
+[[bin]]
+name = "glass-playground"
+path = "playground/main.rs"
+
+[dependencies]
+anyhow = "1"
+gpui-kit = "=1.0.0"
+
+[target.'cfg(windows)'.dependencies]
+gpui_renderer_d3d11 = "=0.3.0"
+raw-window-handle = "0.6"
+windows = { version = "0.62", features = [
+    "UI_ViewManagement", "Win32_Foundation", "Win32_Graphics_Dwm",
+    "Wdk_System_SystemServices", "Win32_System_SystemInformation",
+] }
+
+[features]
+capture = ["gpui-kit/test-support", "windows/Win32_Graphics_Gdi", "windows/Win32_UI_WindowsAndMessaging"]
+
+[profile.dev]
+debug = 0
+
+[profile.release]
+strip = "debuginfo"
+opt-level = 2
+
+[patch.crates-io]
+gpui_renderer_d3d11 = { path = "vendor/gpui_renderer_d3d11" }

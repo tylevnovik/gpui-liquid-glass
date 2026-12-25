@@ -1,0 +1,187 @@
+//! Native window verification. All pointer and key sequences go through GPUI.
+//! Named output paths are supplied explicitly. No desktop capture or input injection.
+use super::*;
+use anyhow::{Context as _, Result, ensure};
+use glass::capture::{self, Preview};
+use std::{
+    path::{Path, PathBuf},
+    time::{Duration, Instant},
+};
+
+mod assertions;
+mod film;
+
+pub enum Capture {
+    Snapshot(PathBuf),
+    Verify(PathBuf),
+    Film(PathBuf),
+}
+impl Capture {
+    pub fn from_args() -> Option<Self> {
+        let mut args = std::env::args_os().skip(1);
+        let command = args.next();
+        let mut output = || {
+            args.next()
+                .map(PathBuf::from)
+                .expect("Pass an output directory after the option")
+        };
+        match command.as_deref().and_then(|s| s.to_str()) {
+            Some("--verify") => Some(Self::Verify(output())),
+            Some("--film") => Some(Self::Film(output())),
+            _ => std::env::var_os("GLASS_SNAPSHOT").map(|p| Self::Snapshot(p.into())),
+        }
+    }
+}
+pub async fn run(
+    handle: AnyWindowHandle,
+    view: Entity<Playground>,
+    request: Capture,
+    cx: &mut AsyncApp,
+) -> Result<()> {
+    if let Capture::Snapshot(path) = request {
+        return capture::save_window_at(handle, path, (WIDTH, HEIGHT), cx).await;
+    }
+    let (dir, movie) = match request {
+        Capture::Verify(dir) => (dir, false),
+        Capture::Film(dir) => (dir, true),
+        _ => unreachable!(),
+    };
+    std::fs::create_dir_all(&dir)?;
+    capture::resize(handle, (WIDTH, HEIGHT), cx).await?;
+    let start = Instant::now() + Duration::from_secs(1);
+    cx.update(|cx| {
+        handle.update(cx, |_, w, cx| {
+            let mut driver = Driver {
+                w,
+                cx,
+                view: &view,
+                out: &dir,
+                now: start,
+            };
+            driver.draw(0.);
+            driver.draw(0.2);
+            if movie {
+                driver.film()
+            } else {
+                driver.verify()
+            }
+        })
+    })??;
+    if !movie {
+        capture::resize(handle, (880., 640.), cx).await?;
+        cx.update(|cx| {
+            handle.update(cx, |_, w, cx| {
+                let mut driver = Driver {
+                    w,
+                    cx,
+                    view: &view,
+                    out: &dir,
+                    now: start + Duration::from_secs(120),
+                };
+                driver.compact()
+            })
+        })??;
+    }
+    capture::set_frame_time(None);
+    println!("Native checks finished in {}", dir.display());
+    Ok(())
+}
+
+type At = Point<Pixels>;
+use glass::capture::Pointer as Action;
+
+struct Driver<'a> {
+    w: &'a mut Window,
+    cx: &'a mut App,
+    view: &'a Entity<Playground>,
+    out: &'a Path,
+    now: Instant,
+}
+
+impl Driver<'_> {
+    fn draw(&mut self, seconds: f64) {
+        self.now += Duration::from_secs_f64(seconds);
+        capture::set_frame_time(Some(self.now));
+        self.w.refresh();
+        self.w.draw(self.cx).clear(self.cx);
+    }
+    fn rect(&self, id: &str, index: usize) -> Result<Bounds<Pixels>> {
+        self.cx
+            .global::<Preview>()
+            .rects
+            .get(id)
+            .and_then(|b| b.get(index).copied())
+            .with_context(|| format!("Missing control {id} at {index}"))
+    }
+    fn at(&self, id: &str, index: usize) -> Result<At> {
+        Ok(self.rect(id, index)?.center())
+    }
+    fn on_rail(&self, id: &str, fraction: f32) -> Result<At> {
+        let b = self.rect(id, 0)?;
+        Ok(point(
+            b.left() + px(15.) + (b.size.width - px(30.)) * fraction,
+            b.center().y,
+        ))
+    }
+    fn dispatch(&mut self, action: Action, position: At) {
+        action.dispatch(position, self.w, self.cx);
+    }
+    fn key(&mut self, key: &'static str) -> Result<()> {
+        self.w.dispatch_event(
+            PlatformInput::KeyDown(KeyDownEvent {
+                keystroke: Keystroke::parse(key)?,
+                is_held: false,
+                prefer_character_input: false,
+            }),
+            self.cx,
+        );
+        self.draw(0.016);
+        self.w.dispatch_event(
+            PlatformInput::KeyUp(KeyUpEvent {
+                keystroke: Keystroke::parse(key)?,
+            }),
+            self.cx,
+        );
+        self.draw(0.016);
+        Ok(())
+    }
+    fn click(&mut self, at: At) {
+        for action in [Action::Move, Action::Down, Action::Up] {
+            self.dispatch(action, at);
+            self.draw(0.018);
+        }
+    }
+    fn settle(&mut self) {
+        for _ in 0..8 {
+            self.draw(0.15);
+        }
+    }
+    fn save(&self, name: &str) -> Result<()> {
+        let frame = self.w.render_to_image()?;
+        ensure!(
+            frame.width() > 600 && frame.height() > 400,
+            "Empty native frame"
+        );
+        frame.save(self.out.join(format!("{name}.png")))?;
+        Ok(())
+    }
+}
+
+/// A small dot makes the contact position visible in silent recordings.
+pub fn pointer(at: At, pressed: bool) -> Div {
+    let d = if pressed { 14. } else { 19. };
+    div()
+        .absolute()
+        .left(at.x - px(d / 2.))
+        .top(at.y - px(d / 2.))
+        .size(px(d))
+        .rounded_full()
+        .border_2()
+        .border_color(rgb(0xffffff))
+        .shadow_md()
+        .bg(if pressed {
+            rgba(0x007affec)
+        } else {
+            rgba(0x192648cc)
+        })
+}

@@ -1,0 +1,958 @@
+//! One anchored control for application preferences and data choices.
+//! The trigger retains its layout while the lens owns the moving pixels.
+use super::*;
+use gpui_kit::{
+    base::{
+        A11yDisabledExt, Popup, Select,
+        actions::{SelectDown, SelectUp},
+    },
+    component::scroll::Scrollbar,
+};
+use std::{cell::Cell, rc::Rc};
+
+use crate::components::menu as lens;
+mod shape;
+use crate::motion::menu::{Frame, Motion};
+use shape::{GAP, PAD, Plan, ROW, Shape, menu_width};
+
+#[derive(Clone, Copy)]
+struct Layer {
+    frame: Frame,
+    pressure: f32,
+    marker_y: f32,
+    intensity: f32,
+}
+
+pub struct Choice<A> {
+    label: String,
+    heading: bool,
+    pub hint: &'static str,
+    selected: bool,
+    action: Option<A>,
+}
+
+impl<A> Choice<A> {
+    pub fn heading(label: impl Into<String>) -> Self {
+        Self {
+            heading: true,
+            ..Self::disabled(label.into())
+        }
+    }
+    pub fn new(label: impl Into<String>, selected: bool, action: A) -> Self {
+        Self {
+            label: label.into(),
+            hint: "",
+            heading: false,
+            selected,
+            action: Some(action),
+        }
+    }
+    pub fn hint(mut self, hint: &'static str) -> Self {
+        self.hint = hint;
+        self
+    }
+    pub fn disabled(label: String) -> Self {
+        Self {
+            label,
+            hint: "",
+            heading: false,
+            selected: false,
+            action: None,
+        }
+    }
+}
+
+struct State {
+    focus: FocusHandle,
+    anchor: Rc<Cell<Bounds<Pixels>>>,
+    value_x: Rc<Cell<Pixels>>,
+    visible: Rc<Cell<Bounds<Pixels>>>,
+    scroll: ScrollHandle,
+    opened: Option<Point<Pixels>>,
+    motion: Motion,
+    plan: Plan,
+    pivot: usize,
+    active: usize,
+    confirmed: bool,
+    marked: bool,
+    dragged_from: Option<Point<Pixels>>,
+    press: crate::motion::Slide,
+    marker: crate::motion::Slide,
+    highlight: crate::motion::Slide,
+}
+
+impl State {
+    fn new(w: &mut Window, cx: &mut Context<Self>) -> Self {
+        let focus = cx.focus_handle();
+        cx.on_blur(&focus, w, |s, _, cx| s.close(cx)).detach();
+        cx.observe_window_activation(w, |s, w, cx| {
+            if !w.is_window_active() {
+                s.close(cx);
+            }
+        })
+        .detach();
+        Self {
+            focus,
+            anchor: Default::default(),
+            value_x: Default::default(),
+            visible: Default::default(),
+            scroll: ScrollHandle::new(),
+            opened: None,
+            motion: Default::default(),
+            plan: Default::default(),
+            pivot: 0,
+            active: 0,
+            confirmed: false,
+            marked: false,
+            dragged_from: None,
+            press: Default::default(),
+            marker: Default::default(),
+            highlight: Default::default(),
+        }
+    }
+
+    fn close(&mut self, cx: &mut Context<Self>) {
+        if self.opened.take().is_some() {
+            self.dragged_from = None;
+            self.motion.toward(false);
+            cx.notify();
+        }
+    }
+
+    fn expand(&mut self, plan: Plan) {
+        self.confirmed = false;
+        self.plan = plan;
+        self.scroll
+            .set_offset(point(px(0.), px(-(plan.first as f32) * ROW)));
+        if self.active != self.pivot {
+            self.scroll.scroll_to_item(self.active);
+        }
+        self.motion.toward(true);
+    }
+
+    fn row_at(&self, at: Point<Pixels>) -> Option<usize> {
+        let bounds = self.scroll.bounds();
+        if !bounds.contains(&at) || !self.visible.get().contains(&at) {
+            return None;
+        }
+        let y = at.y - bounds.top() - self.scroll.offset().y;
+        let i = (f32::from(y) / ROW).floor() as usize;
+        let middle = bounds.top() + self.scroll.offset().y + px((i as f32 + 0.5) * ROW);
+        self.visible
+            .get()
+            .contains(&point(at.x, middle))
+            .then_some(i)
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Default)]
+pub enum Style {
+    /// Align the start of the lens with the start of the button.
+    #[default]
+    Start,
+    /// Pin the trailing edge, useful on the right of a toolbar.
+    End,
+    /// Show the caption alone on the button.
+    Caption,
+    /// Use a palette icon in the title bar.
+    Appearance,
+}
+type Change<A> = Rc<dyn Fn(&A, &mut Window, &mut App)>;
+
+#[derive(gpui::IntoElement)]
+pub struct Button<A: Clone + 'static> {
+    id: SharedString,
+    kind: Style,
+    caption: String,
+    choices: Rc<Vec<Choice<A>>>,
+    top_inset: f32,
+    scroll: ScrollHandle,
+    change: Change<A>,
+}
+
+impl<A: Clone + 'static> Button<A> {
+    pub fn style(mut self, style: Style) -> Self {
+        self.kind = style;
+        self
+    }
+    /// Reserve space for a custom in-window title bar. The default is zero.
+    /// A picker inside that bar can still grow downward from its own edge.
+    pub fn top_inset(mut self, height: f32) -> Self {
+        self.top_inset = if height.is_finite() {
+            height.max(0.)
+        } else {
+            0.
+        };
+        self
+    }
+    /// Close the menu if its document scrolls.
+    pub fn track_scroll(mut self, scroll: &ScrollHandle) -> Self {
+        self.scroll = scroll.clone();
+        self
+    }
+    pub fn new(
+        id: impl Into<SharedString>,
+        caption: impl Into<String>,
+        choices: Vec<Choice<A>>,
+        change: impl Fn(&A, &mut Window, &mut App) + 'static,
+    ) -> Self {
+        Self {
+            id: id.into(),
+            kind: Style::Start,
+            caption: caption.into(),
+            choices: Rc::new(choices),
+            top_inset: 0.,
+            scroll: ScrollHandle::new(),
+            change: Rc::new(change),
+        }
+    }
+}
+
+#[derive(Clone)]
+struct Menu<A> {
+    state: Entity<State>,
+    scroll: ScrollHandle,
+    choices: Rc<Vec<Choice<A>>>,
+    top_inset: f32,
+    change: Change<A>,
+}
+
+impl<A: Clone + 'static> Menu<A> {
+    fn set_open(&self, open: bool, w: &mut Window, cx: &mut App) {
+        if !open {
+            return self.state.update(cx, State::close);
+        }
+        let glass = Palette::get(cx).glass;
+        self.state.update(cx, |s, cx| {
+            if s.opened.is_some() {
+                return;
+            }
+            s.focus.focus(w, cx);
+            s.opened = Some(self.scroll.offset());
+            s.pivot = self
+                .choices
+                .iter()
+                .position(|c| c.selected)
+                .or_else(|| self.choices.iter().position(|c| c.action.is_some()))
+                .unwrap_or_default();
+            s.active = s.pivot;
+            s.marked = w.last_input_was_keyboard();
+            s.marker = Default::default();
+            s.highlight = Default::default();
+            // A new value can put the next menu on the opposite side of
+            // the button. Retain the old layout until the two shapes meet.
+            if !s.confirmed || !glass {
+                s.expand(Plan::fit(
+                    s.anchor.get(),
+                    w.viewport_size().height.into(),
+                    self.choices.len(),
+                    s.pivot,
+                    self.top_inset,
+                    glass,
+                ));
+            }
+            cx.notify();
+        });
+    }
+
+    fn grab(&self, at: Point<Pixels>, w: &mut Window, cx: &mut App) {
+        self.set_open(true, w, cx);
+        self.state.update(cx, |s, cx| {
+            s.press.press();
+            s.dragged_from = Some(at);
+            cx.notify();
+        });
+    }
+
+    // A click leaves the menu open. Holding and sliding to another row
+    // commits on release, even when the original button is under the menu.
+    fn release(&self, at: Point<Pixels>, w: &mut Window, cx: &mut App) {
+        let Some(start) = self.state.update(cx, |s, cx| {
+            let start = s.dragged_from.take();
+            if start.is_some() {
+                cx.notify();
+            }
+            start
+        }) else {
+            return;
+        };
+        if (at.x - start.x).abs().max((at.y - start.y).abs()) <= px(5.) {
+            return;
+        }
+        let s = self.state.read(cx);
+        if let Some(i) = s.row_at(at) {
+            self.choose(i, w, cx);
+        } else if !s.anchor.get().contains(&at) {
+            self.set_open(false, w, cx);
+        }
+    }
+
+    fn track_release(&self) -> impl IntoElement + use<A> {
+        let menu = self.clone();
+        canvas(
+            |_, _, _| (),
+            move |_, _, w, _| {
+                let exit = menu.clone();
+                w.on_mouse_event(move |e: &MouseUpEvent, phase, w, cx| {
+                    if phase == DispatchPhase::Capture && e.button == MouseButton::Left {
+                        menu.release(e.position, w, cx);
+                    }
+                });
+                w.on_mouse_event(move |_: &MouseExitEvent, phase, w, cx| {
+                    if phase == DispatchPhase::Capture {
+                        exit.set_open(false, w, cx);
+                    }
+                });
+            },
+        )
+        .absolute()
+        .inset_0()
+    }
+
+    fn highlight(&self, i: usize, keyboard: bool, cx: &mut App) {
+        self.state.update(cx, |s, cx| {
+            if s.opened.is_some() && (s.active != i || !s.marked || keyboard) {
+                if !s.marked {
+                    s.marker = Default::default();
+                }
+                s.marked = true;
+                s.active = i;
+                if keyboard && !s.confirmed {
+                    s.scroll.scroll_to_item(i);
+                }
+                cx.notify();
+            }
+        });
+    }
+
+    fn step(&self, forward: bool, edge: bool, cx: &mut App) {
+        let s = self.state.read(cx);
+        if s.opened.is_none() {
+            return;
+        }
+        let n = self.choices.len();
+        let start = match (forward, edge) {
+            (true, true) => n - 1,
+            (false, true) => 0,
+            _ => s.active,
+        };
+        for step in 1..=n {
+            let index = (start + if forward { step } else { n - step }) % n;
+            if self.choices[index].action.is_some() {
+                self.highlight(index, true, cx);
+                break;
+            }
+        }
+        cx.stop_propagation();
+    }
+
+    fn choose(&self, i: usize, w: &mut Window, cx: &mut App) {
+        if self.state.read(cx).opened.is_none() {
+            return;
+        }
+        let Some(choice) = self.choices.get(i) else {
+            return;
+        };
+        let Some(action) = choice.action.as_ref() else {
+            return;
+        };
+        self.state.update(cx, |s, cx| {
+            if !choice.selected {
+                // Drag release and Enter can arrive before the hover spring
+                // reaches the chosen row. Confirm at the actual item once.
+                s.confirmed = true;
+                s.active = i;
+                s.marked = true;
+                s.marker = Default::default();
+                s.highlight.press();
+                s.press.press();
+            }
+            s.close(cx);
+        });
+        if !choice.selected {
+            (self.change)(action, w, cx);
+        }
+        cx.stop_propagation();
+    }
+
+    fn list(&self, button: &Button<A>, p: Palette, shape: &Shape, layer: Layer, cx: &App) -> Div {
+        let s = self.state.read(cx);
+        let offset = f32::from(s.scroll.offset().y);
+        let mut list = col().size_full();
+        for (i, c) in self.choices.iter().enumerate() {
+            if c.heading {
+                list = list.child(
+                    row()
+                        .w_full()
+                        .px(px(11.))
+                        .h(px(ROW))
+                        .flex_shrink_0()
+                        .gap(px(9.))
+                        .opacity(shape.row_alpha(offset + i as f32 * ROW))
+                        .child(bold(c.label.clone(), 11.5, p.muted).truncate())
+                        .child(div().flex_1().h(px(1.)).bg(p.stroke()))
+                        .id(("group", i))
+                        .when(c.label.chars().count() > 13, |d| {
+                            let hint = c.label.clone();
+                            d.tooltip(move |w, cx| Tooltip::new(hint.clone()).build(w, cx))
+                        }),
+                );
+                continue;
+            }
+            let disabled = c.action.is_none();
+            let active = i == s.active;
+            let hover = self.clone();
+            let click = self.clone();
+            let press = self.state.clone();
+            let name = c.label.clone();
+            let row_y = offset + i as f32 * ROW;
+            let shared = c.selected && shape.shared_value;
+            let opacity = shape.row_alpha(row_y);
+            let row = row()
+                .id(("choice", i))
+                .w_full()
+                .relative()
+                .px(px(10.))
+                .h(px(ROW))
+                .flex_shrink_0()
+                .gap(px(7.))
+                .opacity(opacity)
+                .rounded(p.radius(5., ROW / 2.))
+                .role(Role::ListBoxOption)
+                .aria_selected(c.selected)
+                .aria_label(format!("{name} {}", c.hint))
+                .when(active, |d| {
+                    d.aria_active_descendant().when(!p.glass, |d| {
+                        d.bg(tint(p.blue, if p.dark { 53 } else { 28 }))
+                    })
+                })
+                .when(
+                    !disabled && s.opened.is_some() && !s.confirmed && opacity > 0.2,
+                    |d| {
+                        d.cursor_pointer()
+                            .on_mouse_move(move |_, _, cx| hover.highlight(i, false, cx))
+                            .when(p.glass, |d| {
+                                d.on_mouse_down(MouseButton::Left, move |_, _, cx| {
+                                    press.update(cx, |s, cx| {
+                                        s.press.press();
+                                        s.marked = true;
+                                        s.active = i;
+                                        cx.notify();
+                                    });
+                                })
+                            })
+                            .on_click(move |_, w, cx| click.choose(i, w, cx))
+                            .when(!p.glass, |d| d.child(p.feedback()))
+                    },
+                )
+                .child(div().w(px(15.)).flex_shrink_0().when(c.selected, |d| {
+                    d.opacity(shape.detail)
+                        .child(icon(Glyph::Check, 15., p.blue))
+                }))
+                .child(
+                    text(name.clone(), 13., if disabled { p.faint } else { p.ink })
+                        .min_w_0()
+                        .truncate()
+                        .when(shared, |d| d.opacity(0.))
+                        .when(c.selected, |d| d.font_weight(FontWeight::SEMIBOLD)),
+                )
+                .when(!c.hint.is_empty() && !shared, |d| {
+                    d.child(gap()).child(
+                        text(c.hint, 12., p.muted)
+                            .pr(px(5.))
+                            .whitespace_nowrap()
+                            .flex_shrink_0(),
+                    )
+                })
+                .when(
+                    shape::text_width(&name, c.hint) > shape.list_width - 54.,
+                    |d| {
+                        let label = format!("{name}  {}", c.hint);
+                        d.tooltip(move |w, cx| Tooltip::new(label.clone()).build(w, cx))
+                    },
+                )
+                .a11y_disabled(disabled);
+            list = list.child(row);
+        }
+        let scroll = s.scroll.clone();
+        #[cfg(feature = "capture")]
+        let list = {
+            // GPUI stores tracked child rectangles on the scroll handle.
+            let handle = scroll.clone();
+            list.on_children_prepainted(move |_, _, cx| {
+                let options: Vec<_> = (0..handle.children_count())
+                    .filter_map(|i| handle.bounds_for_item(i))
+                    .map(|mut r| {
+                        r.origin += handle.offset();
+                        r
+                    })
+                    .collect();
+                crate::capture::record("sheet-options", &options, cx);
+            })
+        };
+        div()
+            .size_full()
+            .relative()
+            .overflow_hidden()
+            .when(p.glass && layer.intensity > 0., |d| {
+                let y = offset + layer.marker_y;
+                let squeeze = layer.pressure * 1.4;
+                d.child(
+                    div()
+                        .absolute()
+                        .top(px(y + squeeze))
+                        .left(px(2. * squeeze))
+                        .right(px(2. * squeeze))
+                        .h(px(ROW - 2. * squeeze))
+                        .rounded(px(ROW * 0.5))
+                        .bg(tint(
+                            p.blue,
+                            (if p.dark { 57 } else { 29 }) + (layer.pressure * 22.) as u8,
+                        ))
+                        .opacity(layer.intensity * shape.row_alpha(y)),
+                )
+            })
+            .child(
+                list.id("list")
+                    .role(Role::ListBox)
+                    .aria_label(button.caption.clone())
+                    .overflow_y_scroll()
+                    .track_scroll(&scroll),
+            )
+            .when(shape.scrollbar > 0., |d| {
+                d.child(
+                    div()
+                        .absolute()
+                        .inset_0()
+                        .opacity(shape.scrollbar)
+                        .child(Scrollbar::vertical(&scroll)),
+                )
+            })
+    }
+
+    fn popup(
+        &self,
+        button: &Button<A>,
+        p: Palette,
+        w: &mut Window,
+        cx: &App,
+        layer: Layer,
+    ) -> (Anchor, Pixels, Div) {
+        let s = self.state.read(cx);
+        let anchor = s.anchor.get();
+        let plan = s.plan;
+        let right = matches!(button.kind, Style::End | Style::Appearance);
+        let corner = match (plan.flip, right) {
+            (false, true) => Anchor::TopRight,
+            (false, false) => Anchor::TopLeft,
+            (true, true) => Anchor::BottomRight,
+            (true, false) => Anchor::BottomLeft,
+        };
+        let width = menu_width(&self.choices, anchor.size.width, w.viewport_size().width);
+        let mut shape = Shape::new(anchor.size, width, plan, layer.frame);
+        if p.glass && s.confirmed {
+            shape.confirm(width, layer.frame);
+        } else if p.glass
+            && button.carries_value()
+            && shape.detail < 1.
+            && let Some(index) = self.choices.iter().position(|c| c.selected)
+        {
+            let row = index as f32 * ROW + f32::from(s.scroll.offset().y);
+            shape.shared_value = shape.aligned(row, anchor.size.height.into());
+        }
+        let offset = if p.glass {
+            -anchor.size.height - px(shape.source_top)
+        } else {
+            px(GAP)
+        };
+        let list = self
+            .list(button, p, &shape, layer, cx)
+            .w(px(shape.list_width))
+            .h(px(plan.height() - 2. * PAD))
+            .absolute()
+            .when(right, |d| d.right(px(PAD)))
+            .when(!right, |d| d.left(px(PAD)))
+            .top(px(shape.list_top));
+        let outside = self.clone();
+        let reverse = self.clone();
+        let open = s.opened.is_some();
+        let emerging = s.confirmed || shape.detail < 0.3;
+        let frame = div()
+            .id("surface")
+            .relative()
+            .w(px(shape.width))
+            .h(px(shape.height))
+            .overflow_hidden()
+            .occlude()
+            .when(p.glass, |d| {
+                d.rounded(lens::radius(layer.frame).min(px(shape.height * 0.5)))
+                    .shadow(lens::shadow(p, layer.frame))
+                    .child(lens::surface(p, layer.frame, layer.pressure))
+                    .when(shape.caption > 0., |d| {
+                        let label = button
+                            .face(p, false, shape.shared_value)
+                            .absolute()
+                            .w(anchor.size.width)
+                            .h(anchor.size.height)
+                            .top(px(shape.source_top))
+                            .when(right, |r| r.right_0())
+                            .when(!right, |r| r.left_0())
+                            .opacity(shape.caption);
+                        #[cfg(windows)]
+                        let label = label.when(shape.refocus > 0., |el| {
+                            el.child(lens::label_blur(shape.refocus))
+                        });
+                        d.child(label)
+                    })
+                    .when(shape.shared_value, |d| {
+                        d.child(button.aligned_value(p, s, &shape, width))
+                    })
+                    .on_mouse_move(|_, w, _| w.refresh())
+                    .on_mouse_down(MouseButton::Left, move |e, w, cx| {
+                        if (!open || emerging) && anchor.contains(&e.position) {
+                            if !open {
+                                reverse.grab(e.position, w, cx);
+                            } else {
+                                reverse.set_open(false, w, cx);
+                            }
+                            cx.stop_propagation();
+                        }
+                    })
+                    .when(s.dragged_from.is_some(), |d| d.child(self.track_release()))
+            })
+            .when(!p.glass, |d| {
+                d.rounded(px(9.))
+                    .shadow(crate::notice::shadow(p))
+                    .bg(rgb(p.sheet))
+                    .border_1()
+                    .border_color(p.stroke())
+                    .opacity((layer.frame.height * 1.6).clamp(0., 1.))
+            })
+            .on_mouse_down_out(move |e, w, cx| {
+                if !anchor.contains(&e.position) {
+                    outside.set_open(false, w, cx);
+                }
+            })
+            .on_scroll(|_, _, cx| cx.stop_propagation())
+            .child(list);
+        let visible = s.visible.clone();
+        let host = div()
+            .child(frame)
+            .on_children_prepainted(move |bounds, _, _cx| {
+                visible.set(if emerging {
+                    Bounds::default()
+                } else {
+                    bounds[0]
+                });
+                #[cfg(feature = "capture")]
+                crate::capture::record("sheet-menu", &bounds, _cx)
+            });
+        (corner, offset, host)
+    }
+}
+
+impl<A: Clone + 'static> Button<A> {
+    fn carries_value(&self) -> bool {
+        matches!(self.kind, Style::End | Style::Start)
+    }
+
+    // Opening and cancelling can share one value on the trigger baseline.
+    // Never transport a different row's text through the list.
+    fn aligned_value(&self, p: Palette, s: &State, shape: &Shape, width: f32) -> Div {
+        let anchor = s.anchor.get();
+        let right = self.kind == Style::End;
+        let from_x = f32::from(s.value_x.get())
+            + if right {
+                shape.width - f32::from(anchor.size.width)
+            } else {
+                0.
+            };
+        let to_x = PAD
+            + 10.
+            + 15.
+            + 7.
+            + if right {
+                (shape.width - width).max(0.)
+            } else {
+                0.
+            };
+        let t = shape.label;
+        let left = (from_x + t * (to_x - from_x)).max(15.);
+        let top = shape.source_top + (f32::from(anchor.size.height) - ROW) * 0.5;
+        let (value, hint) = self.value();
+        let hint_alpha = if self.inline_hint() {
+            1.
+        } else {
+            shape.row_alpha(top - shape.list_top)
+        };
+        let end_inset = PAD + 10. + 5.;
+        row()
+            .absolute()
+            .left(px(left))
+            .top(px(top))
+            .h(px(ROW))
+            .w(px(
+                (shape.width - left - (31. * (1. - t) + end_inset * t)).max(0.)
+            ))
+            .justify_between()
+            .gap(px(5.))
+            .child(
+                bold(value.to_owned(), 12.5 + t * 0.5, p.ink)
+                    .min_w_0()
+                    .truncate(),
+            )
+            .when(!hint.is_empty() && hint_alpha > 0., |d| {
+                d.child(
+                    text(hint, 12., p.muted)
+                        .whitespace_nowrap()
+                        .flex_shrink_0()
+                        .opacity(hint_alpha),
+                )
+            })
+    }
+
+    fn value(&self) -> (&str, &'static str) {
+        self.choices
+            .iter()
+            .find(|c| c.selected)
+            .map_or(("", ""), |c| (c.label.as_str(), c.hint))
+    }
+
+    // Keep space for the selected name when both columns won't fit into
+    // a compact button. Don't let a long hint displace the selected name.
+    fn inline_hint(&self) -> bool {
+        let (name, hint) = self.value();
+        !hint.is_empty() && shape::text_width(name, hint) <= 180.
+    }
+
+    fn face(&self, p: Palette, disabled: bool, hide_value: bool) -> Div {
+        if self.kind == Style::Appearance {
+            return row()
+                .size(px(30.))
+                .justify_center()
+                .child(icon(Glyph::Palette, 16., p.ink));
+        }
+        let field = self.carries_value();
+        let (name, hint) = self.value();
+        row()
+            .h(px(31.))
+            .px(px(if disabled { 11. } else { 12. }))
+            .gap(px(6.))
+            .max_w(px(265.))
+            .whitespace_nowrap()
+            .child(
+                text(
+                    self.caption.clone(),
+                    12.5,
+                    if field { p.muted } else { p.ink },
+                )
+                .flex_shrink_0(),
+            )
+            .when(field, |d| {
+                d.child(
+                    bold(name.to_owned(), 12.5, p.ink)
+                        .truncate()
+                        .when(hide_value, |d| d.opacity(0.)),
+                )
+            })
+            .when(field && self.inline_hint(), |d| {
+                d.child(
+                    text(hint, 12., p.muted)
+                        .flex_shrink_0()
+                        .when(hide_value, |h| h.opacity(0.)),
+                )
+            })
+            .when(!disabled, |d| {
+                d.child(icon(Glyph::ChevronsUpDown, 13., p.muted))
+            })
+    }
+}
+
+impl<A: Clone + 'static> RenderOnce for Button<A> {
+    fn render(self, w: &mut Window, cx: &mut App) -> impl IntoElement {
+        let p = Palette::get(cx);
+        let state = w.use_keyed_state(self.id.clone(), cx, State::new);
+        let (open, layer) = state.update(cx, |s, cx| {
+            if s.opened.is_some_and(|at| at != self.scroll.offset()) {
+                // The document itself scrolled. Don't attach to a different row.
+                s.close(cx);
+                s.motion = Default::default();
+            } else if s.opened.is_some() && !s.focus.is_focused(w) {
+                s.close(cx);
+            }
+            let mut frame = s.motion.draw(w, cx);
+            let plan = |s: &State| {
+                Plan::fit(
+                    s.anchor.get(),
+                    w.viewport_size().height.into(),
+                    self.choices.len(),
+                    s.pivot,
+                    self.top_inset,
+                    p.glass,
+                )
+            };
+            if s.confirmed && s.opened.is_some() && frame.is_none_or(|f| f.height <= 0.) {
+                s.expand(plan(s));
+                frame = s.motion.draw(w, cx);
+            }
+            let layer = frame.map(|frame| {
+                if !s.confirmed {
+                    let plan = plan(s);
+                    if plan.rows != s.plan.rows {
+                        s.scroll.scroll_to_item(s.active);
+                    }
+                    s.plan = plan;
+                }
+                Layer {
+                    frame,
+                    pressure: s.press.level(s.dragged_from.is_some(), w, cx),
+                    marker_y: s.marker.follow(s.active as f32 * ROW, w, cx),
+                    intensity: s.highlight.level(s.marked, w, cx),
+                }
+            });
+            (s.opened.is_some(), layer)
+        });
+        let s = state.read(cx);
+        let focus = s.focus.clone();
+        let anchor = s.anchor.clone();
+        let value_x = s.value_x.clone();
+        let (name, hint) = self.value();
+        let selected = if hint.is_empty() {
+            name.to_owned()
+        } else {
+            format!("{name}  {hint}")
+        };
+        let disabled = self.choices.len() < 2 || !self.choices.iter().any(|c| c.action.is_some());
+        let menu = Menu {
+            state: state.clone(),
+            scroll: self.scroll.clone(),
+            choices: self.choices.clone(),
+            top_inset: self.top_inset,
+            change: self.change.clone(),
+        };
+        let toggle = menu.clone();
+        let press = menu.clone();
+        let release = menu.clone();
+        let replaced = p.glass && layer.is_some();
+        let focused = w.last_input_was_keyboard() && focus.is_focused(w);
+        // Keep the focus target and its intrinsic layout mounted. The deferred
+        // surface owns every visible pixel from the first frame to the last.
+        let trigger = row()
+            .id("trigger")
+            .relative()
+            .flex_shrink_0()
+            .rounded(p.radius(5., 16.))
+            .when(self.kind == Style::Appearance && !open, |d| {
+                d.tooltip(|w, cx| Tooltip::new("Appearance, materials and motion").build(w, cx))
+            })
+            .when(!disabled && !replaced, |d| {
+                d.cursor_pointer()
+                    .when(p.glass, |d| {
+                        d.when(self.kind == Style::Appearance, |el| el.child(p.feedback()))
+                            .when(self.kind != Style::Appearance, |el| {
+                                el.shadow(lens::shadow(p, Frame::default()))
+                                    .child(lens::surface(p, Frame::default(), 0.))
+                            })
+                            .on_mouse_move(|_, w, _| w.refresh())
+                            .on_mouse_down(MouseButton::Left, move |e, w, cx| {
+                                press.grab(e.position, w, cx);
+                                cx.stop_propagation();
+                            })
+                            .on_mouse_up(MouseButton::Left, move |e, w, cx| {
+                                release.release(e.position, w, cx)
+                            })
+                    })
+                    .when(!p.glass, |d| {
+                        d.bg(if open {
+                            tint(p.blue, if p.dark { 42 } else { 24 })
+                        } else {
+                            p.control()
+                        })
+                        .child(p.feedback())
+                    })
+                    .when(focused || !p.glass, |d| {
+                        d.child(
+                            div()
+                                .absolute()
+                                .inset_0()
+                                .rounded(p.radius(5., 16.))
+                                .border_1()
+                                .border_color(if open || focused {
+                                    tint(p.blue, 132)
+                                } else {
+                                    p.stroke()
+                                }),
+                        )
+                    })
+                    .on_click(move |e, w, cx| {
+                        if !p.glass || !matches!(e, ClickEvent::Mouse(_)) {
+                            toggle.set_open(!open, w, cx);
+                        }
+                        cx.stop_propagation();
+                    })
+            })
+            .child(
+                self.face(p, disabled, false)
+                    .on_children_prepainted(move |bounds, _, _| {
+                        if let Some(caption) = bounds.first() {
+                            value_x.set(caption.size.width + px(18.));
+                        }
+                    })
+                    .when(replaced, |d| d.opacity(0.)),
+            );
+        #[cfg(feature = "capture")]
+        let kind = match self.kind {
+            Style::Start => "picker",
+            Style::End => "picker-end",
+            Style::Caption => "picker-caption",
+            Style::Appearance => "picker-appearance",
+        };
+        let trigger = div()
+            .child(trigger)
+            .on_children_prepainted(move |bounds, _, _cx| {
+                anchor.set(bounds[0]);
+                #[cfg(feature = "capture")]
+                crate::capture::record(kind, &bounds, _cx);
+            });
+        let mut popup = Popup::new("popup", trigger).flex_shrink_0();
+        if let Some(layer) = layer {
+            let (corner, offset, content) = menu.popup(&self, p, w, cx, layer);
+            popup = popup.anchor(corner).offset(offset).content(content);
+        }
+        let toggle = menu.clone();
+        let confirm = menu.clone();
+        let select = Select::new(self.id)
+            .open(open)
+            .focus_handle(&focus)
+            .disabled(disabled)
+            .accessibility_label(self.caption)
+            .accessibility_value(selected)
+            .on_open_change(move |open, w, cx| toggle.set_open(open, w, cx))
+            .on_confirm(move |w, cx| confirm.choose(confirm.state.read(cx).active, w, cx))
+            .child(popup);
+        let prev = menu.clone();
+        let next = menu.clone();
+        div()
+            .flex_shrink_0()
+            .on_action(move |_: &SelectUp, _, cx| {
+                if open {
+                    prev.step(false, false, cx)
+                }
+            })
+            .on_action(move |_: &SelectDown, _, cx| {
+                if open {
+                    next.step(true, false, cx)
+                }
+            })
+            .on_key_down(move |e, w, cx| {
+                if open {
+                    match e.keystroke.key.as_str() {
+                        "home" | "end" => menu.step(e.keystroke.key == "home", true, cx),
+                        "tab" => menu.set_open(false, w, cx),
+                        _ => {}
+                    }
+                }
+            })
+            .child(select)
+    }
+}

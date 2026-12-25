@@ -1,0 +1,70 @@
+# GPUI Liquid Glass
+
+用 Rust 和 GPUI 为 Windows 原生应用实现的一套液态玻璃设计系统。灵感来自 Apple Liquid Glass，光学模型、控件和弹簧参数由本项目独立实现。
+
+[English](README.md) · [下载 Windows x64 便携包](https://github.com/tylevnovik/gpui-liquid-glass/releases/download/v0.1.0/gpui-liquid-glass-v0.1.0-windows-x86_64.zip) · [组件用法](docs/components.md) · [Agent 开发指南](AGENTS.md)
+
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/media/playground.png">
+  <img alt="拖动玻璃镜片时，下面的文字产生折射，松手后镜片形变并弹回原位" src="docs/media/lens.webp" width="100%">
+</picture>
+
+[观看 19 秒原生演示](docs/media/playground.mp4) · [查看静态画面](docs/media/playground.png) · [了解录制方式](docs/verification.md#reproduce-the-readme-film)
+
+按住镜片，让它慢慢经过一个字母，再快速反向拖动。切到底部的网格，把折射调到零再调回来。Direct3D 11 渲染器在同一个窗口内采样已经画好的像素。玻璃下面的内容会弯折，最后绘制的按钮文字仍然清晰。
+
+## 直接运行
+
+[下载 ZIP](https://github.com/tylevnovik/gpui-liquid-glass/releases/download/v0.1.0/gpui-liquid-glass-v0.1.0-windows-x86_64.zip)，用 [SHA-256 文件](https://github.com/tylevnovik/gpui-liquid-glass/releases/download/v0.1.0/gpui-liquid-glass-v0.1.0-windows-x86_64.zip.sha256)核对压缩包，解压后直接运行。程序未做 Windows 代码签名，无需安装 Rust、登录账号或配置后端。
+
+| 程序 | 可以体验什么 |
+| --- | --- |
+| `glass-playground.exe` | 在四种背景上拖动圆形、圆角方形和胶囊镜片，实时调整折射、模糊、高光、色散、刚度和阻尼。点 **Copy Rust** 复制参数。 |
+| `files.exe` | 只读文件管理器。Ctrl+O 选择文件夹，Ctrl+F 实时筛选。支持六种排序、列表与网格、目录历史、隐藏项、文件统计及文本开头 4 KiB 的预览。 |
+| `quick_start.exe` | 一个窗口的最小示例。先预览背景，再点 **Apply** 应用。 |
+
+默认跟随 Windows 动画与透明度设置。若松手时直接归位，在右侧打开 **Animate** 体验回弹。高对比度或系统关闭透明效果时会使用实色控件。进入 **Controls** 可以试用四种预设、切换外观，也可以暂存本次会话的参数。
+
+## 从源码开发
+
+使用 Windows x64、稳定版 Rust MSVC 工具链、Visual Studio C++ 生成工具，以及带 `fxc.exe` 的 Windows SDK。
+
+```powershell
+git clone https://github.com/tylevnovik/gpui-liquid-glass.git
+cd gpui-liquid-glass
+cargo run --locked --release
+cargo run --locked --example quick_start
+cargo run --locked --example files -- .
+```
+
+新项目可以用脚本创建，示例和依赖配置都会写入独立目录。
+
+```powershell
+./scripts/new-app.ps1 ../my-glass-app -Name my-glass-app
+cargo run --manifest-path ../my-glass-app/Cargo.toml
+```
+
+已有应用请看[接入说明](docs/integration.md)。需要在使用方的 Cargo 工作区根清单里指定 `gpui_renderer_d3d11` 补丁。当前以源码仓库分发，固定使用 GPUI Kit 1.0.0 和渲染器 0.3.0，光学效果仅验证了 Windows D3D11。
+
+## 一次无历史上下文的复用测试
+
+另一位编码代理只拿到独立仓库里的库、入门示例和文档，没有继承之前的对话。它用公开接口完成了[文件管理器](examples/files/README.md)，没有改动组件库。测试中发现的输入框清空、虚拟列表和多尺寸截图问题，后来写进了[组件指南](docs/components.md)和[验收记录](docs/agent-review.md)。
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/media/files-dark.png">
+  <img alt="文件管理器的合成目录，包含左侧分类、文件网格和右侧详情" src="docs/media/files-light.png" width="100%">
+</picture>
+
+[浅色网格](docs/media/files-light.png) · [深色列表](docs/media/files-dark.png) · [原生窗口回放](examples/files/replay.rs)
+
+## 阅读源码
+
+- [渲染器](vendor/gpui_renderer_d3d11/README.md)说明了窗口内取样、绘制顺序、遮罩和边缘采样范围。
+- [形变与弹簧](src/motion/liquid.rs)和[菜单动效](src/motion/menu.rs)分别管理跟手、回弹及菜单宽高和厚度的变化。
+- [组件用法](docs/components.md)涵盖按钮、工具栏、侧边栏、选择器、开关、滑块、输入、通知和对话框。
+- [设计规范](docs/design.md)和[调参记录](docs/tuning.md)保留尺寸、层级、试错和参数选择的原因。
+- [验证说明](docs/verification.md)给出了测试、原生截图和录制命令。常规构建的背景取样在显卡内完成，`capture` 功能只用于测试和录制。
+
+## 许可
+
+采用 [Apache-2.0](LICENSE)。项目包含修改后的 [GPUI 渲染器](vendor/gpui_renderer_d3d11/LICENSE-APACHE)。图标由 GPUI Kit Assets 提供，详见 [NOTICE](NOTICE) 和 [Lucide、Feather 许可](docs/LICENSE-LUCIDE)。本项目与 Apple 无隶属关系。

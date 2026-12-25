@@ -1,0 +1,41 @@
+GPUI Liquid Glass | Windows x64
+https://github.com/tylevnovik/gpui-liquid-glass
+
+Extract the ZIP before starting. No Rust installation, account or service is needed.
+
+glass-playground.exe
+  Drag the lens over the letters and release it. Turn on Animate to try springs
+  if Windows has animations off. Select a scene below the lens. Use Controls to
+  change presets or compare solid surfaces. Copy Rust copies the six parameters.
+
+files.exe
+  A read-only folder browser. It starts in the working directory.
+  Press Ctrl+O to choose another folder, Ctrl+F to search, Alt+Left to go back.
+  Supported plain text previews read up to 4 KiB plus a truncation check.
+
+quick_start.exe
+  The Backdrop example. Choose a scene, then press Apply.
+
+The renderer needs Direct3D 11. High contrast or disabled system transparency
+can select solid surfaces. Session settings are in memory. These executables
+have no Authenticode signature. Compare the ZIP's SHA-256 to the companion
+.sha256 file from the release before extracting it.
+
+中文使用说明
+
+请先解压整个 ZIP。无需安装 Rust，无需登录，也不用启动后台服务。
+
+glass-playground.exe    玻璃实验台。按住镜片拖动后松开，底部切换背景。
+                        如果系统关闭动画，可在右侧打开 Animate。
+                        Controls 可选预设，Copy Rust 复制当前参数。
+files.exe               只读文件管理器。Ctrl+O 选择文件夹，Ctrl+F 筛选，
+                        Alt+左方向键后退。支持文本文件开头 4 KiB 的预览。
+quick_start.exe         最小示例。选择背景，点 Apply 应用。
+
+需要支持 Direct3D 11 的 Windows x64。高对比度或系统关闭透明效果时可能使用
+实色界面。设置只在本次运行中生效。程序未作 Authenticode 签名。
+使用前可通过 PowerShell 比较压缩包和 Release 附带校验文件的 SHA-256。
+
+Get-FileHash .\gpui-liquid-glass-*-windows-x86_64.zip -Algorithm SHA256
+
+See LICENSE, NOTICE and the licenses directory for credits and license texts.

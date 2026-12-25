@@ -1,0 +1,223 @@
+//! A decision blocks the current surface; a status message never does.
+//! Store the action separately from the outgoing pixels so it runs only once.
+use crate::{components::*, notice};
+use gpui_kit::{prelude::*, *};
+use std::time::{Duration, Instant};
+
+#[derive(Clone)]
+pub struct Question {
+    title: &'static str,
+    detail: String,
+    verb: &'static str,
+    destructive: bool,
+}
+
+impl Question {
+    pub fn new(title: &'static str, detail: impl Into<String>, verb: &'static str) -> Self {
+        Self {
+            title,
+            detail: detail.into(),
+            verb,
+            destructive: false,
+        }
+    }
+    pub fn destructive(mut self) -> Self {
+        self.destructive = true;
+        self
+    }
+}
+
+struct Panel {
+    question: Question,
+    opened: Instant,
+    closed: Option<Instant>,
+    previous: Option<FocusHandle>,
+    focus: FocusHandle,
+    buttons: [FocusHandle; 2],
+}
+
+pub struct Dialog<T> {
+    action: Option<T>,
+    panel: Option<Panel>,
+}
+
+impl<T> Default for Dialog<T> {
+    fn default() -> Self {
+        Self {
+            action: None,
+            panel: None,
+        }
+    }
+}
+
+impl<T> Dialog<T> {
+    pub fn open(&mut self, question: Question, action: T, w: &mut Window, cx: &mut App) {
+        let panel = Panel {
+            question,
+            opened: crate::motion::now(),
+            closed: None,
+            previous: w.focused(cx),
+            focus: cx.focus_handle(),
+            buttons: [cx.focus_handle(), cx.focus_handle()],
+        };
+        // Enter must never confirm an action just because a key was still held.
+        w.focus(&panel.focus, cx);
+        self.panel = Some(panel);
+        self.action = Some(action);
+    }
+
+    pub fn active(&self) -> bool {
+        self.action.is_some()
+    }
+
+    pub fn answer(&mut self, accepted: bool, w: &mut Window, cx: &mut App) -> Option<T> {
+        let action = self.action.take()?;
+        let panel = self.panel.as_mut()?;
+        if let Some(previous) = panel.previous.take() {
+            w.focus(&previous, cx);
+        }
+        panel.closed = Some(crate::motion::now());
+        accepted.then_some(action)
+    }
+
+    pub fn key(&self, e: &KeyDownEvent, w: &mut Window, cx: &mut App) -> Option<bool> {
+        let panel = self.panel.as_ref()?;
+        cx.stop_propagation();
+        w.prevent_default();
+        let focused = panel.buttons.iter().position(|b| b.is_focused(w));
+        let next = match e.keystroke.key.as_str() {
+            "escape" => return Some(false),
+            "enter" | "space" if !e.is_held => return focused.map(|i| i == 1),
+            "tab" => focused.map_or(usize::from(e.keystroke.modifiers.shift), |i| 1 - i),
+            "left" => 0,
+            "right" => 1,
+            _ => return None,
+        };
+        w.focus(&panel.buttons[next], cx);
+        None
+    }
+
+    pub fn layer<V: 'static>(
+        &mut self,
+        w: &Window,
+        cx: &Context<V>,
+        answer: fn(&mut V, bool, &mut Window, &mut Context<V>),
+    ) -> Option<Div> {
+        let panel = self.panel.as_ref()?;
+        let now = crate::motion::now();
+        let mut out = 0.;
+        if let Some(at) = panel.closed {
+            const EXIT: Duration = Duration::from_millis(125);
+            if cx.reduce_motion() || now.duration_since(at) >= EXIT {
+                self.panel = None;
+                return None;
+            }
+            out = now.duration_since(at).as_secs_f32() / EXIT.as_secs_f32();
+            w.request_animation_frame();
+        }
+        let p = Palette::get(cx);
+        let lift = notice::rise(now.duration_since(panel.opened), cx.reduce_motion(), w);
+        let question = &panel.question;
+        let button = |yes: bool, label: &'static str| {
+            let danger = yes && question.destructive;
+            let primary = yes && !danger;
+            let fill = if primary {
+                p.action_fill()
+            } else {
+                p.shade(if p.dark { 27 } else { 16 })
+            };
+            let color = if danger {
+                p.minus
+            } else if primary {
+                p.on_accent()
+            } else {
+                p.ink
+            };
+            row()
+                .id(("answer", usize::from(yes)))
+                .track_focus(&panel.buttons[usize::from(yes)])
+                .role(Role::Button)
+                .aria_label(label)
+                .relative()
+                .cursor_pointer()
+                .flex_1()
+                .justify_center()
+                .h(px(40.))
+                .rounded(p.radius(8., 20.))
+                .bg(fill)
+                .border_2()
+                .border_color(transparent_black())
+                .focus(|s| s.border_color(rgb(if primary { p.ink } else { p.blue })))
+                .child(if primary {
+                    p.primary_feedback()
+                } else {
+                    p.feedback()
+                })
+                .child(bold(label, 14., color))
+                .on_click(cx.listener(move |view, _, w, cx| {
+                    cx.stop_propagation();
+                    answer(view, yes, w, cx);
+                }))
+        };
+        let actions = row();
+        #[cfg(feature = "capture")]
+        let actions = actions.on_children_prepainted(|bounds, _, cx| {
+            crate::capture::record("dialog-actions", &bounds, cx)
+        });
+        let actions = actions
+            .gap(px(9.))
+            .w_full()
+            .child(button(false, "Cancel"))
+            .child(button(true, question.verb));
+        let sheet = col()
+            .id("question")
+            .track_focus(&panel.focus)
+            .role(Role::AlertDialog)
+            .aria_label(question.title)
+            .aria_description(question.detail.clone())
+            .relative()
+            .top(px(10. * (1. - lift) + 6. * out * out))
+            .w(px(334.))
+            .p(px(13.))
+            .rounded(p.radius(14., 28.))
+            .bg(p.material(Glass::Frosted, rgb(p.sheet)))
+            .shadow(notice::shadow(p))
+            .when(!p.glass, |d| d.border_1().border_color(p.stroke()))
+            .child(
+                col()
+                    .mx(px(10.))
+                    .mt(px(7.))
+                    .mb(px(20.))
+                    .gap(px(6.))
+                    .child(bold(question.title, 17., p.ink).line_height(px(23.)))
+                    .child(
+                        text(question.detail.clone(), 14., p.ink)
+                            .line_height(px(21.))
+                            .id("question-detail")
+                            .max_h(px(210.))
+                            .overflow_y_scroll(),
+                    ),
+            )
+            .child(actions);
+        let shade = col();
+        #[cfg(feature = "capture")]
+        let shade = shade
+            .on_children_prepainted(|bounds, _, cx| crate::capture::record("dialog", &bounds, cx));
+        Some(
+            shade
+                .absolute()
+                .inset_0()
+                .occlude()
+                .items_center()
+                .justify_center()
+                .bg(tint(0x040713, if p.dark { 105 } else { 65 }))
+                .opacity((lift * 1.6).clamp(0., 1.) * (1. - out * out))
+                .on_mouse_down(MouseButton::Left, |_, w, cx| {
+                    w.prevent_default();
+                    cx.stop_propagation();
+                })
+                .on_scroll(|_, _, cx| cx.stop_propagation())
+                .child(sheet),
+        )
+    }
+}
