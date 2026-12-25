@@ -16,6 +16,7 @@ pub enum Capture {
     Snapshot(PathBuf),
     Verify(PathBuf),
     Gallery(PathBuf),
+    Tour(PathBuf),
     Film(PathBuf),
 }
 impl Capture {
@@ -28,6 +29,7 @@ impl Capture {
                 .expect("Pass an output directory after the option")
         };
         match command.as_deref().and_then(|s| s.to_str()) {
+            Some("--tour") => Some(Self::Tour(output())),
             Some("--gallery") => Some(Self::Gallery(output())),
             Some("--verify") => Some(Self::Verify(output())),
             Some("--film") => Some(Self::Film(output())),
@@ -47,9 +49,23 @@ pub async fn run(
     if matches!(request, Capture::Verify(_)) {
         renderer::verify(cx).await?;
     }
+    let ready = |cx: &mut AsyncApp| cx.update(|cx| view.read(cx).gallery.read(cx).artwork_ready());
+    for _ in 0..200 {
+        if ready(cx) {
+            break;
+        }
+        cx.background_executor()
+            .timer(Duration::from_millis(50))
+            .await;
+    }
+    ensure!(
+        ready(cx),
+        "The image view did not load its embedded artwork"
+    );
+    let tour = matches!(request, Capture::Tour(_));
     let gallery = matches!(request, Capture::Gallery(_));
     let (dir, movie) = match request {
-        Capture::Gallery(dir) => (dir, false),
+        Capture::Tour(dir) | Capture::Gallery(dir) => (dir, false),
         Capture::Verify(dir) => (dir, false),
         Capture::Film(dir) => (dir, true),
         _ => unreachable!(),
@@ -70,6 +86,8 @@ pub async fn run(
             driver.draw(0.2);
             if movie {
                 driver.film()
+            } else if tour {
+                driver.tour(false)
             } else if gallery {
                 driver.gallery_frames(false)
             } else {
@@ -77,7 +95,7 @@ pub async fn run(
             }
         })
     })??;
-    if !movie {
+    if !movie && !tour {
         // Each update is a real transaction. Input observers and IME
         // submission events run between steps, as they do with a user.
         for phase in 0..=11 {
@@ -95,6 +113,8 @@ pub async fn run(
                 })
             })??;
         }
+    }
+    if !movie {
         capture::resize(handle, (880., 640.), cx).await?;
         cx.update(|cx| {
             handle.update(cx, |_, w, cx| {
@@ -105,7 +125,9 @@ pub async fn run(
                     out: &dir,
                     now: start + Duration::from_secs(320),
                 };
-                if gallery {
+                if tour {
+                    driver.tour(true)
+                } else if gallery {
                     driver.draw(0.);
                     driver.gallery_frames(true)
                 } else {

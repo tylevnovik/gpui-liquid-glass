@@ -1,105 +1,64 @@
 use super::*;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Demo {
-    Charts,
-    Graph,
-    Metrics,
-    Timeline,
-    Table,
-    Pagination,
-    Split,
-    Autocomplete,
-    Form,
-    Menu,
-    Empty,
-    Shell,
+// Keep navigation order, search aliases, accessibility names and the tour together.
+macro_rules! catalog {
+    ($($id:ident, $name:literal, $glyph:ident, $group:literal, $tags:literal, $help:literal;)*) => {
+        #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+        pub(crate) enum Demo { $($id,)* }
+        impl Demo {
+            pub(crate) const ALL: &'static [Self] = &[$(Self::$id,)*];
+            pub(crate) fn name(self) -> &'static str { match self { $(Self::$id => $name,)* } }
+            fn glyph(self) -> Icon { match self { $(Self::$id => Icon::$glyph,)* } }
+            fn section(self) -> &'static str { match self { $(Self::$id => $group,)* } }
+            fn tags(self) -> &'static str { match self { $(Self::$id => $tags,)* } }
+            fn help(self) -> &'static str { match self { $(Self::$id => $help,)* } }
+        }
+    };
+}
+
+catalog! {
+    Charts, "Charts", ChartNoAxesCombined, "Data & insights", "bars lines heatmap matrix plot", "Compare weekday traffic. Hover to inspect a value, then click to keep it in view.";
+    Graph, "Graph view", Network, "Data & insights", "nodes edges links network canvas", "Follow a connection with the pointer, or use Tab and the arrow keys to explore.";
+    Metrics, "Metric cards", LayoutDashboard, "Data & insights", "totals summary change", "Choose a reporting period and select a figure to see how it changed.";
+    Timeline, "Timeline", Route, "Data & insights", "milestones event history", "Open a milestone for its notes. Reverse the order to start at the other end.";
+    Table, "Data table", ClipboardList, "Data & insights", "sort expand columns", "Sort by a column, expand a route and switch column groups without losing the route.";
+    Pagination, "Pagination", BookOpen, "Data & insights", "page jump scrubber", "Select Jump to type a page or drag the rail. Escape keeps the current page.";
+    Split, "Split view", PanelRight, "Workspace", "panes master detail", "Scroll either pane independently. Use ↑ and ↓ to browse, Home and End to skip.";
+    Autocomplete, "Autocomplete", TextSearch, "Workspace", "combo suggestions chips", "Type a city, browse with ↑ and ↓, then press Enter. Click a chip to remove it.";
+    Form, "Form", ListChecks, "Workspace", "input validation submit", "Create a local task. Try saving an empty name to check the validation state.";
+    Menu, "Action menu", Layers, "Workspace", "pull-down commands", "Run a command more than once. The trigger keeps its title after every action.";
+    Empty, "Empty state", Archive, "Workspace", "unavailable content placeholder", "Try a different reason for an empty collection, then use the suggested action.";
+    Shell, "Window shell", Laptop, "Workspace", "sidebar breadcrumb title bar", "Collapse the component sidebar, follow the breadcrumb or search the collection.";
+    Ranking, "Ranked bars", ChartBar, "Community", "rank counts drill down comparison", "Change the sort direction. Select a habitat to see its count, including empty groups.";
+    Drop, "Drop zone", Import, "Community", "clipboard paste files images icon tabs drag", "Drop files or paste an image. This demo counts items without opening them or storing names.";
+    Buttons, "Buttons", MousePointer2, "Controls", "button styles plain tinted glass prominent symbol disabled destructive busy", "Try the same action on a document and over a backdrop. Switch on Busy to block repeated actions.";
+    Stepper, "Stepper & rating", Star, "Controls", "increment decrement repeat stars feedback", "Hold either side to repeat. Shift changes ten at a time. Choose a star, or select it again to clear.";
+    Progress, "Progress & gauges", Gauge, "Controls", "spinner progress indicator activity rings circular meter", "Scrub the progress, run the transfer or pause it. Compare known progress with an operation of unknown length.";
+    Tabs, "Tab bar", PanelBottom, "Navigation", "badges destinations tabs navigation icon labels", "Drag the selected tab to another destination. Try the compact inline layout and clear the badge.";
+    Bars, "Navigation & tools", PanelTop, "Navigation", "toolbar item groups path control navigation bar title breadcrumb", "Open a folder. Use Back or the path to return. Narrow the toolbar to move commands into More.";
+    Pages, "Page control", GalleryHorizontal, "Navigation", "carousel dots paging pages scrubbing", "Drag across the dots to preview a collection. Move outside and release to abandon the preview.";
+    Image, "Image view", Image, "Navigation", "image zoom fit cover pan preview pinch photo well", "Double-click to zoom. Drag the enlarged artwork, use + or − to adjust, and press Esc to fit.";
+    Calendar, "Calendar", CalendarDays, "Pickers", "dates calendar month range multi select first weekday", "Pick a date or mark a range. Select the month name to jump. Use arrows to move and Enter to choose.";
+    Wheels, "Date & time", Clock3, "Pickers", "wheels picker date time clock minute interval hours period", "Open the date, then drag a wheel or use the mouse wheel. Choose a minute interval or a 24-hour clock.";
+    Colors, "Color wells", Palette, "Pickers", "colors colour picker spectrum grid rgb opacity drag drop", "Click either color well to mix a gradient. Drag one color onto the other to match them.";
 }
 
 impl Demo {
-    pub(crate) const ALL: [Self; 12] = [
-        Self::Charts,
-        Self::Graph,
-        Self::Metrics,
-        Self::Timeline,
-        Self::Table,
-        Self::Pagination,
-        Self::Split,
-        Self::Autocomplete,
-        Self::Form,
-        Self::Menu,
-        Self::Empty,
-        Self::Shell,
-    ];
-    pub(crate) fn name(self) -> &'static str {
-        match self {
-            Self::Charts => "Charts",
-            Self::Graph => "Graph view",
-            Self::Metrics => "Metric cards",
-            Self::Timeline => "Timeline",
-            Self::Table => "Data table",
-            Self::Pagination => "Pagination",
-            Self::Split => "Split view",
-            Self::Autocomplete => "Autocomplete",
-            Self::Form => "Form",
-            Self::Menu => "Action menu",
-            Self::Empty => "Empty state",
-            Self::Shell => "Window shell",
+    #[cfg(feature = "capture")]
+    pub(crate) fn position(self) -> usize {
+        let mut section = "";
+        let mut index = 0;
+        for &demo in Self::ALL {
+            if demo.section() != section {
+                section = demo.section();
+                index += 1;
+            }
+            if demo == self {
+                return index;
+            }
+            index += 1;
         }
-    }
-    fn glyph(self) -> Icon {
-        match self {
-            Self::Charts => Icon::ChartNoAxesCombined,
-            Self::Graph => Icon::Network,
-            Self::Metrics => Icon::LayoutDashboard,
-            Self::Timeline => Icon::Route,
-            Self::Table => Icon::ClipboardList,
-            Self::Pagination => Icon::BookOpen,
-            Self::Split => Icon::PanelRight,
-            Self::Autocomplete => Icon::TextSearch,
-            Self::Form => Icon::ListChecks,
-            Self::Menu => Icon::Layers,
-            Self::Empty => Icon::Archive,
-            Self::Shell => Icon::Laptop,
-        }
-    }
-    fn help(self) -> &'static str {
-        match self {
-            Self::Charts => {
-                "Compare weekday traffic. Hover to inspect a value, then click to keep it in view."
-            }
-            Self::Graph => {
-                "Follow a connection with the pointer, or use Tab and the arrow keys to explore."
-            }
-            Self::Metrics => "Choose a reporting period and select a figure to see how it changed.",
-            Self::Timeline => {
-                "Open a milestone for its notes. Reverse the order to start at the other end."
-            }
-            Self::Table => {
-                "Sort by a column, expand a route and switch column groups without losing the route."
-            }
-            Self::Pagination => {
-                "Select Jump to type a page or drag the rail. Escape keeps the current page."
-            }
-            Self::Split => {
-                "Scroll either pane independently. Use ↑ and ↓ to browse, Home and End to skip."
-            }
-            Self::Autocomplete => {
-                "Type a city, browse with ↑ and ↓, then press Enter. Click a chip to remove it."
-            }
-            Self::Form => {
-                "Create a local task. Try saving an empty name to check the validation state."
-            }
-            Self::Menu => {
-                "Run a command more than once. The trigger keeps its title after every action."
-            }
-            Self::Empty => {
-                "Try a different reason for an empty collection, then use the suggested action."
-            }
-            Self::Shell => {
-                "Collapse the component sidebar, follow the breadcrumb or search the collection."
-            }
-        }
+        unreachable!()
     }
 
     // Small expressions for a GPUI render method. The host owns p, cx and state.
@@ -176,6 +135,64 @@ form.fields(width, 230., 2)
     .child(button("restore", Icon::RefreshCw, action, true, cx)
         .on_click(cx.listener(Self::restore)))"#
                 .into(),
+            Self::Ranking => r#"let items = data.iter().map(|r|
+    RankedItem::new(r.key, r.name, r.count, r.id));
+ranked_bars("counts", p, p.card[0], items,
+    cx.listener(Self::select_habitat))"#
+                .into(),
+            Self::Drop => r#"drop_zone("receive", "Drop files", p,
+    cx.listener(Self::receive))
+    .child(self.placeholder(cx))
+// In your paste handler, use DropContent::from_clipboard(item)."#
+                .into(),
+            Self::Buttons => r#"ActionButton::new("send", "Share", cx.listener(Self::send))
+    .icon(Icon::Share)
+    .style(ButtonStyle::Prominent)
+    .busy(self.sending)"#
+                .into(),
+            Self::Stepper => r#"let stepper = Stepper::new("copies", "Copies", self.copies, 1..=20,
+    cx.listener(Self::copies)).wraps(self.wrap);
+Rating::new("stars", "Rating", self.stars,
+    cx.listener(Self::rate))"#
+                .into(),
+            Self::Progress => {
+                r#"let bar = ProgressView::new("sync", "Transfer", Some(self.progress));
+let gauge = Gauge::new("gauge", "Storage", self.progress, p.blue)
+    .caption(self.percent());
+ActivityIndicator::new().size(24.)"#
+                    .into()
+            }
+            Self::Tabs => r#"TabBar::new("sections", [
+    TabItem::new(Icon::House, "Home", 0),
+    TabItem::new(Icon::Inbox, "Inbox", 1).badge("2"),
+], self.active).build(p, cx.listener(Self::open_section))"#
+                .into(),
+            Self::Bars => r#"let tools = Toolbar::new("tools", actions)
+    .track_scroll(&self.scroll).build(p, available, cx.listener(Self::run));
+NavigationBar::new(title).leading(back)
+    .trailing(tools).collapse(progress).build(p)"#
+                .into(),
+            Self::Pages => r#"PageControl::new("scenes", "Scenes", count, self.page,
+    cx.listener(Self::page_changed))
+// PageChange::Preview, Select or Cancel"#
+                .into(),
+            Self::Image => r#"ImageView::new("preview", "Sunset over the bay", scene)
+    .cover().zoom(self.scale, cx.listener(Self::zoom))"#
+                .into(),
+            Self::Calendar => r#"CalendarView::new("days", self.month, Some(self.date),
+    cx.listener(Self::calendar_event))
+    .week_starts(Weekday::Monday)
+    .allowed(self.limits.clone()).decorated(events)"#
+                .into(),
+            Self::Wheels => r#"let date = DatePicker::new("day", self.date,
+    cx.listener(Self::set_date)).track_scroll(&self.scroll);
+TimePicker::new("at", self.time, cx.listener(Self::set_time))
+    .minute_interval(5).periods("AM", "PM")"#
+                .into(),
+            Self::Colors => r#"ColorWell::new("ink", "Ink", self.ink, cx.listener(Self::ink))
+    .track_scroll(&self.document.scroll)
+// ColorPicker::new(...) also works inline."#
+                .into(),
             Self::Shell => r#"let shell = WindowShell::measure(self.collapsed,
     &mut self.slide, w, cx);
 let bar = WindowShell::titlebar(width, w.is_maximized(),
@@ -189,8 +206,9 @@ shell.overlay(p, &self.scroll, bar)"#
 impl Gallery {
     pub(super) fn matches(&self) -> impl Iterator<Item = Demo> + use<> {
         let filter = self.filter.clone();
-        Demo::ALL.into_iter().filter(move |d| {
-            d.name().to_lowercase().contains(&filter)
+        Demo::ALL.iter().copied().filter(move |d| {
+            d.tags().contains(&filter)
+                || d.name().to_lowercase().contains(&filter)
                 || d.name().to_lowercase().replace(' ', "").contains(&filter)
         })
     }
@@ -208,9 +226,33 @@ impl Gallery {
             "component-list",
             col().gap(px(if compact { 2. } else { 4. })).w_full(),
         )
-        .vertical();
+        .vertical()
+        .reveal_in(&self.navigation.scroll);
+        let mut section = "";
         let mut count = 0;
         for demo in self.matches() {
+            if demo.section() != section {
+                section = demo.section();
+                tabs.heading(
+                    col()
+                        .w_full()
+                        .justify_end()
+                        .h(px(if compact { 25. } else { 31. }))
+                        .flex_shrink_0()
+                        .pb(px(3.))
+                        .when(alpha > 0., |v| {
+                            v.child(
+                                bold(section, 12., p.muted)
+                                    .truncate()
+                                    .ml(px(11.))
+                                    .opacity(alpha),
+                            )
+                        })
+                        .when(alpha == 0., |v| {
+                            v.child(glass::components::hairline(p).mb(px(9.)))
+                        }),
+                );
+            }
             count += 1;
             let on = demo == self.current;
             let item = WindowShell::entry(
@@ -225,7 +267,13 @@ impl Gallery {
             tabs.item(
                 on,
                 item,
-                cx.listener(move |s, _, w, cx| s.select(demo, w, cx)),
+                cx.listener(move |s, _, w, cx| {
+                    let previous = w.last_input_was_keyboard().then(|| w.focused(cx)).flatten();
+                    s.select(demo, w, cx);
+                    if let Some(handle) = previous {
+                        w.focus(&handle, cx);
+                    }
+                }),
             );
         }
         let toggle = tool(
@@ -273,7 +321,12 @@ impl Gallery {
         if count == 0 {
             rail.child(text("No matches", 13., p.muted).mx_auto().mt(px(12.)))
         } else {
-            rail.child(tabs)
+            rail.child(self.navigation.wrap(
+                "catalog-scroll",
+                col().pr(px(4.)).pb(px(6.)).child(tabs),
+                cx,
+                |s| &mut s.navigation,
+            ))
         }
     }
 
@@ -346,6 +399,55 @@ impl Gallery {
             Demo::Empty => {
                 self.data.empty = 0;
                 self.data.restored = false;
+            }
+            Demo::Ranking => {
+                self.rank = None;
+                self.ascending = false;
+            }
+            Demo::Drop => {
+                self.dropped = None;
+                self.drop_tab = 0;
+            }
+            Demo::Buttons => {
+                self.basic.last = None;
+                self.basic.busy = false;
+            }
+            Demo::Stepper => {
+                self.basic.copies = 2;
+                self.basic.stars = 3;
+                self.basic.wrap = false;
+            }
+            Demo::Progress => {
+                self.basic.progress = 0.62;
+                self.basic.started = None;
+                self.basic.unknown = false;
+            }
+            Demo::Tabs => {
+                self.navigation_demo.tab = 0;
+                self.navigation_demo.inline = false;
+                self.navigation_demo.read = false;
+            }
+            Demo::Bars => {
+                self.navigation_demo.depth = 1;
+                self.navigation_demo.narrow = false;
+                self.navigation_demo.command = None;
+            }
+            Demo::Pages => {
+                self.navigation_demo.page = 0;
+                self.navigation_demo.preview = None;
+            }
+            Demo::Image => {
+                self.navigation_demo.zoom = 1.;
+                self.navigation_demo.fill = true;
+            }
+            Demo::Calendar => {
+                self.dates.reset_calendar();
+            }
+            Demo::Wheels => {
+                self.dates.reset_clock();
+            }
+            Demo::Colors => {
+                self.colors = colors::Paint::default();
             }
             Demo::Shell => {
                 self.collapsed = false;

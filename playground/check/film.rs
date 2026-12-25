@@ -123,11 +123,16 @@ impl Driver<'_> {
         take.click("chart-kind", 1, 20, 22)?;
         take.click("chart-kind", 2, 14, 20)?;
         take.click("heat-row-Noon", 5, 26, 24)?;
-        take.click("component-list", gallery::Demo::Table as usize, 30, 19)?;
+        take.click("component-list", gallery::Demo::Table.position(), 30, 19)?;
         take.click("sort", 1, 23, 12)?;
         take.click("route-1", 0, 19, 20)?;
         take.click("table-tabs", 2, 19, 20)?;
-        take.click("component-list", gallery::Demo::Pagination as usize, 23, 17)?;
+        take.click(
+            "component-list",
+            gallery::Demo::Pagination.position(),
+            23,
+            17,
+        )?;
         take.click("pages", 1, 33, 12)?;
         take.rail("page-slider", 0.01, 0.92, 0.59)?;
         take.click("collapse", 0, 34, 20)?;

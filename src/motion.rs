@@ -10,7 +10,7 @@ pub mod menu;
 
 /// The optional capture driver advances the same springs by exact time steps.
 /// Production builds always use the monotonic platform clock.
-pub(crate) fn now() -> Instant {
+pub fn now() -> Instant {
     #[cfg(feature = "capture")]
     if let Some(frame) = crate::capture::frame_time() {
         return frame;
@@ -83,6 +83,10 @@ impl Travel {
 }
 
 impl Slide {
+    /// Hand a directly manipulated position back to a spring without a jump.
+    pub fn snap(&mut self, position: f32) {
+        self.0 = Some(Travel::new(position, now()));
+    }
     /// Start with a visible response even if down and up arrive between paints.
     pub fn press(&mut self) {
         if self.0.as_ref().is_none_or(|t| t.state.position < 52.) {

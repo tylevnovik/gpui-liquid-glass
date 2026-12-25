@@ -2825,6 +2825,7 @@ dependencies = [
  "gpui_renderer_d3d11",
  "raw-window-handle",
  "serde",
+ "time",
  "windows 0.62.2",
 ]
 

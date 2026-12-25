@@ -14,9 +14,14 @@ use glass::{
 };
 use gpui::component::input::{Input, InputEvent, InputState};
 
+mod basic;
 mod catalog;
+mod colors;
+mod community;
 mod data;
+mod dates;
 mod inputs;
+mod navigation;
 #[cfg(feature = "capture")]
 mod replay;
 mod visuals;
@@ -71,6 +76,7 @@ pub(super) struct Gallery {
     query: Entity<InputState>,
     filter: String,
     document: Pane,
+    navigation: Pane,
     notice: Notice,
     inputs: Inputs,
     page: Entity<InputState>,
@@ -85,10 +91,19 @@ pub(super) struct Gallery {
     lookup: String,
     visuals: Visuals,
     graph: GraphView,
+    basic: basic::Basic,
+    navigation_demo: navigation::Destinations,
+    dates: dates::Schedule,
+    colors: colors::Paint,
+    rank: Option<usize>,
+    ascending: bool,
+    drop_tab: usize,
+    dropped: Option<String>,
 }
 
 impl Gallery {
     pub(super) fn new(w: &mut Window, cx: &mut Context<Self>) -> Self {
+        Self::prepare_artwork(cx);
         let query = cx.new(|cx| InputState::new(w, cx).placeholder("Find a component"));
         let page = cx.new(|cx| InputState::new(w, cx).placeholder("Page"));
         let tag_input = cx.new(|cx| InputState::new(w, cx).placeholder("Find a city"));
@@ -98,6 +113,7 @@ impl Gallery {
             let next = field.read(cx).value().trim().to_lowercase();
             if s.filter != next {
                 s.filter = next;
+                s.navigation.reset();
                 cx.notify();
             }
         })
@@ -162,6 +178,7 @@ impl Gallery {
             query,
             filter: String::new(),
             document: Pane::default(),
+            navigation: Pane::default(),
             notice: Notice::default(),
             page,
             inputs: Inputs::default(),
@@ -176,6 +193,14 @@ impl Gallery {
             lookup: String::new(),
             visuals: Visuals::default(),
             graph: GraphView::new(cx),
+            basic: basic::Basic::default(),
+            navigation_demo: navigation::Destinations::default(),
+            dates: dates::Schedule::default(),
+            colors: colors::Paint::default(),
+            rank: None,
+            ascending: false,
+            drop_tab: 0,
+            dropped: None,
         }
     }
 
@@ -221,6 +246,11 @@ impl Gallery {
             }
             self.query.update(cx, |f, cx| f.set_value("", w, cx));
             w.focus(&self.focus, cx);
+        } else if self.current == Demo::Drop
+            && (k.modifiers.control || k.modifiers.platform)
+            && key == "v"
+        {
+            self.accept_paste(cx);
         } else if self.inputs.editor.is_some() {
             match key {
                 "escape" => self.paginate(&PageAction::Cancel, w, cx),
@@ -261,7 +291,7 @@ impl Gallery {
         cx.notify();
     }
 
-    fn example(&self, width: f32, p: Palette, w: &Window, cx: &Context<Self>) -> Div {
+    fn example(&mut self, width: f32, p: Palette, w: &mut Window, cx: &mut Context<Self>) -> Div {
         match self.current {
             Demo::Charts => self.charts(width, p, cx),
             Demo::Graph => self.network(width, p, cx),
@@ -274,6 +304,18 @@ impl Gallery {
             Demo::Form => self.form(width, p, cx),
             Demo::Menu => self.menu(p, cx),
             Demo::Empty => self.empty(p, cx),
+            Demo::Ranking => self.ranking(p, cx),
+            Demo::Drop => self.drop_sample(p, cx),
+            Demo::Buttons => self.buttons(p, cx),
+            Demo::Stepper => self.steps(p, cx),
+            Demo::Progress => self.progress(p, w, cx),
+            Demo::Tabs => self.tabs_demo(p, cx),
+            Demo::Bars => self.bars_demo(p, cx),
+            Demo::Pages => self.pages_demo(p, cx),
+            Demo::Image => self.image_demo(p, cx),
+            Demo::Calendar => self.calendar(p, cx),
+            Demo::Wheels => self.wheels(p, cx),
+            Demo::Colors => self.colors_demo(p, cx),
             Demo::Shell => self.shell(width, p, cx),
         }
     }
@@ -284,10 +326,11 @@ impl Render for Gallery {
         let p = Palette::get(cx);
         let shell = WindowShell::measure(self.collapsed, &mut self.slide, w, cx);
         let frame = f32::from(w.viewport_size().width);
-        let side = (shell.side + 12. * shell.label_opacity).max(64.);
+        let side = (shell.side + 40. * shell.label_opacity).max(64.);
         let padding = if frame < 990. { 18. } else { 30. };
         let width = (frame - side - 2. * padding - 22.).clamp(360., 1024.);
         self.document.tick(w, cx);
+        self.navigation.tick(w, cx);
         self.graph.hide();
         if self.current == Demo::Split {
             self.split.tick(w, cx);

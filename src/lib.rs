@@ -9,7 +9,9 @@ pub use autocomplete::{Autocomplete, Suggestion, SuggestionAction, Suggestions};
 pub mod capture;
 pub mod chart;
 pub mod components;
+pub mod controls;
 pub use chart::{Chart, ChartKind, HeatCell, HeatMap, Series};
+pub use controls::*;
 pub mod dialog;
 pub mod document;
 pub use components::empty as empty_state;
@@ -34,7 +36,7 @@ pub use timeline::Timeline;
 
 pub use appearance::{Mode, Motion, Settings, Surface};
 pub use components::picker::{Button as Picker, Choice, Style as PickerStyle, action_menu};
-pub use components::{Glass, Palette, button, tool};
+pub use components::{Glass, Palette, RankedItem, button, ranked_bars, tool};
 pub use dialog::{Dialog, Question};
 pub use notice::{Notice, Placement};
 pub use surfaces::{DropContent, drop_zone};

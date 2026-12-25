@@ -11,6 +11,7 @@ pub struct Slider {
     value: f32,
     width: f32,
     step: f32,
+    color: Option<u32>,
     change: Change,
 }
 
@@ -28,6 +29,7 @@ impl Slider {
             value: unit(value),
             width: 220.,
             step: 0.01,
+            color: None,
             change: Rc::new(change),
         }
     }
@@ -37,6 +39,11 @@ impl Slider {
         } else {
             220.
         };
+        self
+    }
+    /// Tint the filled track without changing the handle or focus ring.
+    pub fn color(mut self, color: u32) -> Self {
+        self.color = Some(color);
         self
     }
     /// Keyboard increment as fraction of the full range.
@@ -131,6 +138,7 @@ impl RenderOnce for Slider {
             value,
             width,
             step,
+            color,
             change,
         } = self;
         let state = w.use_keyed_state(id, cx, |w, cx: &mut Context<State>| {
@@ -198,7 +206,7 @@ impl RenderOnce for Slider {
                             .w(px(progress - 3.))
                             .h_full()
                             .rounded_full()
-                            .bg(p.action_fill()),
+                            .bg(color.map(rgb).unwrap_or_else(|| p.action_fill())),
                     ),
             )
             .child(knob(

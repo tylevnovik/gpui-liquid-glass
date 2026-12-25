@@ -113,6 +113,7 @@ pub struct Tabs {
     active: Option<usize>,
     vertical: bool,
     surface: Selection,
+    reveal: Option<ScrollHandle>,
     waiting: bool,
 }
 
@@ -133,6 +134,7 @@ impl Tabs {
             active: None,
             vertical: false,
             surface: Selection::Segment,
+            reveal: None,
             waiting: false,
         }
     }
@@ -246,6 +248,13 @@ impl Tabs {
         let mut group = Self::new(id, rail).tinted();
         group.waiting = waiting;
         group
+    }
+
+    /// Reveal offscreen entries while navigating a long sidebar by keyboard.
+    /// A wheel gesture alone never forces the current selection back into view.
+    pub fn reveal_in(mut self, scroll: &ScrollHandle) -> Self {
+        self.reveal = Some(scroll.clone());
+        self
     }
 
     pub fn vertical(mut self) -> Self {
@@ -596,6 +605,28 @@ impl RenderOnce for Tabs {
                     && active != Some(i)
                 {
                     key_state.update(cx, |t, cx| {
+                        if let (Some(scroll), Some(Some(slot))) = (&self.reveal, t.slots.get(i)) {
+                            let viewport = scroll.bounds();
+                            let start = if vertical {
+                                t.rail.top()
+                            } else {
+                                t.rail.left()
+                            } + px(slot.start);
+                            let end = start + px(slot.length);
+                            let (a, b) = if vertical {
+                                (viewport.top(), viewport.bottom())
+                            } else {
+                                (viewport.left(), viewport.right())
+                            };
+                            let shift = (a - start).max(px(0.)) + (b - end).min(px(0.));
+                            let mut offset = scroll.offset();
+                            if vertical {
+                                offset.y += shift
+                            } else {
+                                offset.x += shift
+                            }
+                            scroll.set_offset(offset);
+                        }
                         t.pending = Some(i);
                         t.motion.press();
                         cx.notify();

@@ -5,7 +5,44 @@ use crate::check::Driver;
 use anyhow::{Result, ensure};
 use glass::capture::Pointer;
 
+mod controls;
+
 impl Driver<'_> {
+    // A fast development pass by page name. --verify always runs every page.
+    pub(crate) fn tour(&mut self, compact: bool) -> Result<()> {
+        let requested = std::env::var("GLASS_TOUR")
+            .unwrap_or_default()
+            .to_lowercase();
+        let pages = Demo::ALL
+            .iter()
+            .copied()
+            .filter(|d| {
+                requested
+                    .split(',')
+                    .any(|word| d.name().to_lowercase().contains(word.trim()))
+            })
+            .collect::<Vec<_>>();
+        ensure!(!pages.is_empty(), "No matching demo page");
+        if compact {
+            appearance::set_mode(glass::Mode::Dark, self.w, self.cx);
+            appearance::set_motion(Motion::Reduced, self.w, self.cx);
+        }
+        self.settle();
+        self.hit("view", 2)?;
+        for page in pages {
+            self.demo(page)?;
+            self.save(&format!(
+                "{}-{:?}",
+                if compact { "compact" } else { "wide" },
+                page
+            ))?;
+            if !compact {
+                self.exercise_page(page)?;
+                self.hit("reset-example", 0)?;
+            }
+        }
+        self.hit("view", 0)
+    }
     fn gallery(&self) -> &Gallery {
         self.view.read(self.cx).gallery.read(self.cx)
     }
@@ -21,7 +58,18 @@ impl Driver<'_> {
         Ok(())
     }
     fn demo(&mut self, demo: Demo) -> Result<()> {
-        self.hit("component-list", demo as usize)?;
+        let index = demo.position();
+        let rail = &self.gallery().navigation.scroll;
+        let bounds = rail.bounds();
+        let target = self.rect("component-list", index)?;
+        if target.top() < bounds.top() || target.bottom() > bounds.bottom() {
+            let mut offset = rail.offset();
+            offset.y = (offset.y + bounds.center().y - target.center().y)
+                .clamp(-rail.max_offset().y, px(0.));
+            rail.set_offset(offset);
+            self.settle();
+        }
+        self.hit("component-list", index)?;
         ensure!(
             self.gallery().current == demo,
             "Could not navigate to {demo:?}, got {:?}",
@@ -36,20 +84,24 @@ impl Driver<'_> {
             "Component gallery missing"
         );
         let prefix = if compact { "compact-demo" } else { "demo" };
-        for demo in Demo::ALL {
+        for &demo in Demo::ALL {
             self.demo(demo)?;
             self.save(&format!(
                 "{prefix}-{:02}-{}",
                 demo as usize + 1,
                 demo.name().replace(' ', "-").to_lowercase()
             ))?;
+            if !compact && self.exercise_page(demo)? {
+                self.hit("reset-example", 0)?;
+            }
         }
         if !compact {
             self.interact()?;
         }
         self.hit("view", 0)?;
         println!(
-            "Checked 12 component pages in the {} layout",
+            "Checked {} component pages in the {} layout",
+            Demo::ALL.len(),
             if compact { "compact" } else { "wide" }
         );
         Ok(())
@@ -256,7 +308,35 @@ impl Driver<'_> {
         self.hit("shell-home", 0)?;
         self.hit("collapse", 0)?;
         ensure!(self.gallery().data.folder == 0 && !self.gallery().collapsed);
-        for demo in Demo::ALL {
+        self.demo(Demo::Ranking)?;
+        self.hit("habitats", 0)?;
+        self.hit("rank-order", 1)?;
+        ensure!(self.gallery().rank == Some(0) && self.gallery().ascending);
+        self.hit("habitats", 0)?;
+        ensure!(
+            self.gallery().rank == Some(4),
+            "Sorted rows must keep their identity"
+        );
+        self.demo(Demo::Drop)?;
+        self.hit("import-kind", 1)?;
+        self.hit("file-sample", 0)?;
+        ensure!(self.gallery().dropped.as_deref() == Some("1 image filename(s) out of 2 items"));
+        self.hit("import-kind", 0)?;
+        let position = self.at("drop-zone", 0)?;
+        let paths = ExternalPaths(vec!["demo.png".into()].into());
+        for e in [
+            FileDropEvent::Entered { position, paths },
+            FileDropEvent::Pending { position },
+            FileDropEvent::Submit { position },
+        ] {
+            self.w.dispatch_event(PlatformInput::FileDrop(e), self.cx);
+            self.draw(0.02);
+        }
+        ensure!(
+            self.gallery().dropped.as_deref() == Some("1 file(s) received"),
+            "No drop"
+        );
+        for &demo in Demo::ALL {
             self.demo(demo)?;
             self.hit("reset-example", 0)?;
         }
