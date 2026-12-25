@@ -549,11 +549,16 @@ impl RenderOnce for Feedback {
     }
 }
 
-/// A focus ring with no layout cost. Keep the control's hit target fixed.
+/// Keep the centre of a translucent control clear. An outer GPUI shadow
+/// also paints behind its owner, tinting the full surface if it isn't opaque.
 pub fn focus_ring(color: u32) -> Vec<BoxShadow> {
     vec![
-        BoxShadow::new(px(0.), px(0.), tint(color, 223).into()).spread_radius(px(2.)),
-        BoxShadow::new(px(0.), px(0.), tint(0xffffff, 172).into()).spread_radius(px(3.)),
+        BoxShadow::new(px(0.), px(0.), tint(0xffffff, 167).into())
+            .spread_radius(px(3.))
+            .inset(),
+        BoxShadow::new(px(0.), px(0.), tint(color, 238).into())
+            .spread_radius(px(2.))
+            .inset(),
     ]
 }
 

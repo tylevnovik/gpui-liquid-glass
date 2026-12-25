@@ -106,7 +106,7 @@ pub async fn run(
                         cx,
                         view: &view,
                         out: &dir,
-                        now: start + Duration::from_secs(140 + phase * 12),
+                        now: start + Duration::from_secs(1800 + phase * 24),
                     };
                     d.draw(0.02);
                     d.gallery_input(phase)
@@ -123,7 +123,7 @@ pub async fn run(
                     cx,
                     view: &view,
                     out: &dir,
-                    now: start + Duration::from_secs(320),
+                    now: start + Duration::from_secs(2500),
                 };
                 if tour {
                     driver.tour(true)

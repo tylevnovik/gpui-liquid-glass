@@ -14,11 +14,31 @@ use std::{
 };
 
 mod buttons;
+mod collection;
+pub use collection::{
+    CollectionEvent, CollectionItem, CollectionView, OutlineEvent, OutlineItem, OutlineView,
+    Selection,
+};
+mod refresh;
+pub use refresh::RefreshControl;
+mod editing;
+pub use editing::{EditableList, EditableRow, ListEdit, SwipeAction};
+mod list;
+pub use list::{Disclosure, ListRow, ListSection};
+mod choice;
+pub use choice::{CheckState, Checkbox, RadioGroup};
 mod calendar;
 mod color;
 pub use calendar::{CalendarEvent, CalendarLabels, CalendarView};
 pub use color::{ColorPicker, ColorWell};
+mod fields;
 mod image;
+mod image_well;
+pub use fields::{
+    DigitEntry, SearchAction, SearchBar, SearchToken, credential_fields, field_message, text_field,
+    text_view,
+};
+pub use image_well::{ImageWell, ImageWellEvent};
 mod indicators;
 pub use image::ImageView;
 mod navigation;

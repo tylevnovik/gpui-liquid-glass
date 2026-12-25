@@ -41,6 +41,15 @@ catalog! {
     Calendar, "Calendar", CalendarDays, "Pickers", "dates calendar month range multi select first weekday", "Pick a date or mark a range. Select the month name to jump. Use arrows to move and Enter to choose.";
     Wheels, "Date & time", Clock3, "Pickers", "wheels picker date time clock minute interval hours period", "Open the date, then drag a wheel or use the mouse wheel. Choose a minute interval or a 24-hour clock.";
     Colors, "Color wells", Palette, "Pickers", "colors colour picker spectrum grid rgb opacity drag drop", "Click either color well to mix a gradient. Drag one color onto the other to match them.";
+    Search, "Search & tokens", Search, "Text & input", "uisearchbar field chips filters scope cancel", "Filter the collection by name, scope and tags. With an empty query, Backspace removes the last tag.";
+    Fields, "Text fields", TextCursorInput, "Text & input", "account password secure sign in username textarea text view validation edit", "Use sample text only. Try an empty title, edit multiple lines and toggle the sample password. Nothing is sent.";
+    Code, "Digit entry", Hash, "Text & input", "otp pin code passcode digits verification", "Enter six sample digits. Backspace edits, Delete clears, and Ctrl+V accepts one complete code.";
+    Prefs, "Grouped list", SlidersHorizontal, "Lists & collections", "settings radio group disclosure checkbox switch section table inset grouped selection", "Pick a sound with the arrow keys. Expand Alerts to toggle channels individually or together.";
+    Edit, "Swipe & reorder", ArrowUpDown, "Lists & collections", "edit drag move actions delete undo swipe list table", "Drag a row to the left or press ← for actions. Reorder with the handle or Ctrl + ↑ / ↓. Esc cancels a drag.";
+    Refresh, "Pull to refresh", RefreshCw, "Lists & collections", "scroll view activity progress uirefreshcontrol pane news", "Scroll the feed. Drag down from the top to refresh, or focus it and press F5. Let go early to cancel.";
+    Grid, "Collection view", LayoutGrid, "Lists & collections", "grid collection multiselect pictures gallery thumbnails", "Select a landscape. Shift extends the range, Ctrl toggles one item. Reverse the order or change tile size.";
+    Tree, "Outline view", ListTree, "Lists & collections", "tree hierarchy folders keyboard expand collapse", "Use a chevron to expand a folder. With a row focused, press → to open it or enter it, and ← to return.";
+    Well, "Image wells", ImagePlus, "Lists & collections", "images drag and drop paste preview imagewell choose", "Drag the sample image to the other well. Click either well to load the sample. Delete or Backspace clears a focused well.";
 }
 
 impl Demo {
@@ -192,6 +201,43 @@ TimePicker::new("at", self.time, cx.listener(Self::set_time))
             Self::Colors => r#"ColorWell::new("ink", "Ink", self.ink, cx.listener(Self::ink))
     .track_scroll(&self.document.scroll)
 // ColorPicker::new(...) also works inline."#
+                .into(),
+            Self::Search => r#"SearchBar::new("filter", "Files", &self.query)
+    .tokens(tags).cancel("Cancel")
+    .build(p, w, cx, cx.listener(Self::search_action))"#
+                .into(),
+            Self::Fields => r#"let credentials = credential_fields(&self.name, &self.password,
+    ["User", "Password"], false, w, cx);
+text_view(&self.note).h(px(96.))"#
+                .into(),
+            Self::Code => r#"// Retain an Entity<OtpState> on your view.
+DigitEntry::new("code", "Sample code", &self.digits).group_size(3)"#
+                .into(),
+            Self::Prefs => r#"ListSection::new("Focus").inset(55.)
+    .child(ListRow::new("quiet", "Silent mode")
+        .icon(Icon::BellOff, 0xe84a5e)
+        .accessory(silent_switch.accessory()))
+    .child(Disclosure::new("alerts", "Alerts", expanded, options, toggle))"#
+                .into(),
+            Self::Edit => r#"let item = EditableRow::new("coast", "Coast")
+    .action(SwipeAction::new("Star", Icon::Star, Action::Star));
+EditableList::new("albums", "Albums", [item], cx.listener(Self::edit))
+    .reorderable(true)"#
+                .into(),
+            Self::Refresh => r#"RefreshControl::new("feed", self.loading, content,
+    cx.listener(Self::refresh))
+    .track_scroll(&self.pane.scroll)"#
+                .into(),
+            Self::Grid => r#"CollectionView::new("gallery", "Landscapes", tiles,
+    cx.listener(Self::choose)).adaptive(width, 172.)"#
+                .into(),
+            Self::Tree => r#"let parent = OutlineItem::new("work", "Work", Icon::Folder)
+    .children(open, files);
+OutlineView::new("folders", "Folders", [parent], cx.listener(Self::browse))"#
+                .into(),
+            Self::Well => r#"ImageWell::new("cover", "Choose cover", self.art.clone(),
+    cx.listener(Self::set_cover))
+    .on_import(cx.listener(Self::import_image))"#
                 .into(),
             Self::Shell => r#"let shell = WindowShell::measure(self.collapsed,
     &mut self.slide, w, cx);
@@ -448,6 +494,36 @@ impl Gallery {
             }
             Demo::Colors => {
                 self.colors = colors::Paint::default();
+            }
+            Demo::Search => {
+                self.editing.reset_search(w, cx);
+            }
+            Demo::Fields => {
+                self.editing.clear_fields(w, cx);
+            }
+            Demo::Code => {
+                self.editing.reset_digits(w, cx);
+            }
+            Demo::Prefs => {
+                self.prefs = Default::default();
+            }
+            Demo::Edit => {
+                self.inbox = Default::default();
+            }
+            Demo::Refresh => {
+                self.feed = Default::default();
+            }
+            Demo::Grid => {
+                self.browser.selection.clear();
+                self.browser.large = false;
+                self.browser.reverse = false;
+            }
+            Demo::Tree => {
+                self.browser.expanded = ["Journal".into()].into();
+                self.browser.folder = "Journal".into();
+            }
+            Demo::Well => {
+                self.wells = Default::default();
             }
             Demo::Shell => {
                 self.collapsed = false;

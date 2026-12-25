@@ -16,7 +16,7 @@ pub(super) struct Destinations {
     pub preview: Option<usize>,
     pub zoom: f32,
     pub fill: bool,
-    scene: Option<Arc<RenderImage>>,
+    pub(super) scene: Option<Arc<RenderImage>>,
 }
 impl Default for Destinations {
     fn default() -> Self {

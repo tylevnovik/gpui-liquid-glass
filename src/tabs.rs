@@ -800,8 +800,25 @@ pub struct Switch {
     pub change: Choose,
 }
 
+#[derive(gpui::IntoElement)]
+struct SwitchAccessory(Switch);
+impl RenderOnce for SwitchAccessory {
+    fn render(self, w: &mut Window, cx: &mut App) -> impl IntoElement {
+        self.0.build(false, w, cx)
+    }
+}
 impl RenderOnce for Switch {
     fn render(self, w: &mut Window, cx: &mut App) -> impl IntoElement {
+        self.build(true, w, cx)
+    }
+}
+impl Switch {
+    /// Display only the rail next to a separate, visible row title. The
+    /// switch still exposes its original label to assistive technology.
+    pub fn accessory(self) -> impl IntoElement {
+        SwitchAccessory(self)
+    }
+    fn build(self, show_label: bool, w: &mut Window, cx: &mut App) -> impl IntoElement {
         let p = Palette::get(cx);
         let on = self.on;
         let state = w.use_keyed_state(self.id, cx, |w, cx: &mut Context<SwitchState>| {
@@ -883,7 +900,7 @@ impl RenderOnce for Switch {
         row()
             .relative()
             .h(px(32.))
-            .gap(px(8.))
+            .gap(px(if show_label { 8. } else { 0. }))
             .cursor_pointer()
             .flex_shrink_0()
             .on_children_prepainted(move |bounds, _, cx| {
@@ -958,7 +975,11 @@ impl RenderOnce for Switch {
                     (self.change)(&(), w, cx);
                 }
             })
-            .child(text(self.label, 12.5, p.ink).whitespace_nowrap())
+            .when_else(
+                show_label,
+                |d| d.child(text(self.label, 12.5, p.ink).whitespace_nowrap()),
+                |d| d.child(div().size_0()),
+            )
             .child(rail)
             .when(captured, |d| {
                 d.child(drag_events(move |at, _, cx| {

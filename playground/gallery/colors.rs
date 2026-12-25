@@ -32,7 +32,13 @@ impl Gallery {
             .top_inset(64.);
             row().gap(px(10.)).child(well).child(
                 col().gap(px(2.)).child(bold(label, 13., p.ink)).child(text(
-                    format!("#{:06X} · {:.0}%", u32::from(c) >> 8, c.a * 100.),
+                    format!(
+                        "#{:02X}{:02X}{:02X} · {:.0}%",
+                        (c.r * 255.).round() as u8,
+                        (c.g * 255.).round() as u8,
+                        (c.b * 255.).round() as u8,
+                        c.a * 100.
+                    ),
                     12.,
                     p.muted,
                 )),

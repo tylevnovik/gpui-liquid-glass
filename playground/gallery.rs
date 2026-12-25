@@ -15,16 +15,22 @@ use glass::{
 use gpui::component::input::{Input, InputEvent, InputState};
 
 mod basic;
+mod browser;
 mod catalog;
 mod colors;
 mod community;
 mod data;
 mod dates;
+mod editing;
+mod editing_list;
 mod inputs;
 mod navigation;
+mod refresh;
 #[cfg(feature = "capture")]
 mod replay;
+mod settings;
 mod visuals;
+mod well;
 pub(super) use catalog::Demo;
 
 #[derive(Default)]
@@ -95,6 +101,12 @@ pub(super) struct Gallery {
     navigation_demo: navigation::Destinations,
     dates: dates::Schedule,
     colors: colors::Paint,
+    editing: editing::Writing,
+    prefs: settings::Preferences,
+    inbox: editing_list::Inbox,
+    feed: refresh::Feed,
+    browser: browser::Browser,
+    wells: well::Wells,
     rank: Option<usize>,
     ascending: bool,
     drop_tab: usize,
@@ -197,6 +209,12 @@ impl Gallery {
             navigation_demo: navigation::Destinations::default(),
             dates: dates::Schedule::default(),
             colors: colors::Paint::default(),
+            editing: editing::Writing::new(w, cx),
+            prefs: settings::Preferences::default(),
+            inbox: editing_list::Inbox::default(),
+            feed: refresh::Feed::default(),
+            browser: browser::Browser::default(),
+            wells: well::Wells::default(),
             rank: None,
             ascending: false,
             drop_tab: 0,
@@ -316,6 +334,15 @@ impl Gallery {
             Demo::Calendar => self.calendar(p, cx),
             Demo::Wheels => self.wheels(p, cx),
             Demo::Colors => self.colors_demo(p, cx),
+            Demo::Search => self.search_demo(p, w, cx),
+            Demo::Fields => self.fields_demo(p, w, cx),
+            Demo::Code => self.digits_demo(p, cx),
+            Demo::Prefs => self.settings_demo(p, cx),
+            Demo::Edit => self.editing_list_demo(p, cx),
+            Demo::Refresh => self.refresh_demo(p, w, cx),
+            Demo::Grid => self.collection_demo(width, p, cx),
+            Demo::Tree => self.outline_demo(p, cx),
+            Demo::Well => self.well_demo(p, cx),
             Demo::Shell => self.shell(width, p, cx),
         }
     }

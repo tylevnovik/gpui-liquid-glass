@@ -199,6 +199,314 @@ impl Driver<'_> {
                     "Color drag did not preserve RGBA"
                 );
             }
+
+            Demo::Search => {
+                self.hit("add-tags", 1)?;
+                ensure!(self.gallery().editing.tags == [0, 2]);
+                self.key("backspace")?;
+                ensure!(
+                    self.gallery().editing.tags == [0],
+                    "Backspace must remove only the last token"
+                );
+                self.hit("journal", 1)?;
+                self.hit("journal-scope", 1)?;
+                self.hit("journal", 1)?;
+                self.type_into(|g| &g.editing.query, "Blue");
+                ensure!(
+                    self.gallery().editing.results(self.cx).count() == 2,
+                    "Search scope mismatch"
+                );
+                self.save("example-journal")?;
+                self.key("escape")?;
+                ensure!(
+                    self.gallery().editing.results(self.cx).count() == 6,
+                    "Escape must cancel the filter"
+                );
+            }
+            Demo::Fields => {
+                self.hit("reveal-password", 0)?;
+                ensure!(
+                    !self
+                        .gallery()
+                        .editing
+                        .password
+                        .read(self.cx)
+                        .presentation()
+                        .is_masked()
+                );
+                self.hit("reveal-password", 1)?;
+                self.hit("trip-title", 0)?;
+                self.type_into(|g| &g.editing.title, "");
+                ensure!(
+                    self.gallery()
+                        .editing
+                        .title
+                        .read(self.cx)
+                        .value()
+                        .is_empty()
+                );
+                self.hit("trip-note", 0)?;
+                let note = self.gallery().editing.note.clone();
+                note.update(self.cx, |i, cx| {
+                    i.replace_text_in_range(
+                        None,
+                        "An early start.\nCoffee on the beach.",
+                        self.w,
+                        cx,
+                    )
+                });
+                self.settle();
+                ensure!(
+                    note.read(self.cx).value().contains('\n')
+                        && self
+                            .gallery()
+                            .editing
+                            .password
+                            .read(self.cx)
+                            .presentation()
+                            .is_masked()
+                );
+                self.save("example-journal-edit")?;
+            }
+            Demo::Code => {
+                self.hit("digits", 2)?;
+                for key in ["0", "a", "1", "2", "backspace", "3", "4", "5", "6", "7"] {
+                    self.key(key)?;
+                }
+                ensure!(
+                    self.gallery().editing.digits.read(self.cx).value().as_str() == "013456",
+                    "Digit edit failed"
+                );
+                self.hit("hide-code", 0)?;
+                ensure!(self.gallery().editing.digits.read(self.cx).is_masked());
+                self.save("example-digits")?;
+                self.hit("digits", 1)?;
+                self.key("delete")?;
+                ensure!(
+                    self.gallery()
+                        .editing
+                        .digits
+                        .read(self.cx)
+                        .value()
+                        .is_empty()
+                );
+            }
+
+            Demo::Prefs => {
+                self.hit("silent-mode", 1)?;
+                self.hit("preview-policy", 0)?;
+                self.hit("sheet-options", 1)?;
+                ensure!(self.gallery().prefs.silent && self.gallery().prefs.priority == 1);
+                self.hit("alert-details", 0)?;
+                ensure!(self.gallery().prefs.expanded);
+                self.save("example-disclosure")?;
+                self.hit("all-alerts-row", 0)?;
+                ensure!(self.gallery().prefs.channels == [true; 3]);
+                self.hit("all-alerts-row", 0)?;
+                ensure!(self.gallery().prefs.channels == [false; 3]);
+                self.hit("sound-options", 2)?;
+                ensure!(
+                    self.gallery().prefs.sound == 1,
+                    "Disabled choice changed sound"
+                );
+                self.hit("sound-options", 1)?;
+                self.key("right")?;
+                ensure!(
+                    self.gallery().prefs.sound == 3,
+                    "Arrow did not skip disabled radio"
+                );
+                self.key("right")?;
+                ensure!(self.gallery().prefs.sound == 0);
+                self.hit("alert-details", 0)?;
+                self.key("right")?;
+                ensure!(
+                    self.gallery().prefs.expanded,
+                    "Disclosure lost keyboard focus"
+                );
+            }
+
+            Demo::Edit => {
+                self.hit("albums", 0)?;
+                ensure!(self.gallery().inbox.selected == Some(0));
+                let first = self.at("albums", 0)?;
+                let left = first - point(px(110.), px(0.));
+                for (event, at) in [
+                    (Pointer::Down, first),
+                    (Pointer::Drag, left),
+                    (Pointer::Up, left),
+                ] {
+                    self.dispatch(event, at);
+                    self.draw(0.03);
+                }
+                self.settle();
+                self.save("example-swipe")?;
+                self.hit("albums-actions", 0)?;
+                ensure!(
+                    self.gallery().inbox.favorites[0],
+                    "Swipe did not star first album"
+                );
+                self.hit("albums", 0)?;
+                self.key("left")?;
+                self.settle();
+                self.hit("albums-actions", 1)?;
+                ensure!(
+                    self.gallery().inbox.albums == [1, 2, 3]
+                        && self.gallery().inbox.selected.is_none()
+                );
+                self.hit("edit-undo", 0)?;
+                ensure!(
+                    self.gallery().inbox.albums == [0, 1, 2, 3]
+                        && self.gallery().inbox.selected == Some(0)
+                );
+                let row = self.rect("albums", 0)?;
+                let grip = point(row.right() - px(24.), row.center().y);
+                let to = point(grip.x, self.at("albums", 2)?.y);
+                for cancel in [true, false] {
+                    self.dispatch(Pointer::Down, grip);
+                    self.draw(0.03);
+                    self.dispatch(Pointer::Drag, to);
+                    self.settle();
+                    if cancel {
+                        self.save("example-reorder")?;
+                        self.key("escape")?;
+                    }
+                    self.dispatch(Pointer::Up, to);
+                    self.settle();
+                    if cancel {
+                        ensure!(self.gallery().inbox.albums == [0, 1, 2, 3]);
+                    }
+                }
+                ensure!(
+                    self.gallery().inbox.albums == [1, 2, 0, 3]
+                        && self.gallery().inbox.selected == Some(0)
+                );
+                self.hit("albums", 2)?;
+                self.key("ctrl-up")?;
+                ensure!(self.gallery().inbox.albums == [1, 0, 2, 3]);
+            }
+
+            Demo::Refresh => {
+                let area = self.rect("news", 0)?;
+                let from = area.center() - point(px(0.), px(76.));
+                for (delta, cancel) in [(42., false), (95., true), (105., false)] {
+                    let to = from + point(px(0.), px(delta));
+                    self.dispatch(Pointer::Down, from);
+                    self.draw(0.02);
+                    self.dispatch(Pointer::Drag, to);
+                    self.draw(0.04);
+                    if cancel {
+                        self.save("example-pull")?;
+                        self.key("escape")?;
+                    }
+                    self.dispatch(Pointer::Up, to);
+                    self.draw(0.04);
+                    let refreshing = delta >= 76. && !cancel;
+                    ensure!(
+                        self.gallery().feed.started.is_some() == refreshing,
+                        "Unexpected refresh trigger at {delta}"
+                    );
+                    if refreshing {
+                        self.key("f5")?;
+                        self.save("example-refresh")?;
+                    }
+                    self.settle();
+                    ensure!(self.gallery().feed.revision == usize::from(refreshing));
+                }
+                let scroll = &self.gallery().feed.pane.scroll;
+                scroll.set_offset(point(px(0.), px(-90.)));
+                self.settle();
+                ensure!(self.gallery().feed.pane.scroll.offset().y < px(-10.));
+                self.dispatch(Pointer::Down, from);
+                self.draw(0.02);
+                self.dispatch(Pointer::Up, from + point(px(0.), px(100.)));
+                self.settle();
+                ensure!(
+                    self.gallery().feed.revision == 1,
+                    "Refresh fired away from the top"
+                );
+                self.key("f5")?;
+                self.settle();
+                ensure!(self.gallery().feed.revision == 2, "Keyboard refresh failed");
+            }
+
+            Demo::Grid => {
+                self.hit("artworks", 1)?;
+                self.key("shift-right")?;
+                self.key("shift-right")?;
+                self.settle();
+                let s = &self.gallery().browser.selection;
+                ensure!(
+                    s.keys().count() == 3 && s.contains("Alpine") && s.contains("Glacier"),
+                    "Grid range lost anchor"
+                );
+                self.save("example-range")?;
+                self.hit("art-reverse", 0)?;
+                self.hit("roomy", 0)?;
+                let s = &self.gallery().browser;
+                ensure!(
+                    s.reverse
+                        && s.large
+                        && s.selection.contains("Solstice")
+                        && s.selection.keys().count() == 3
+                );
+                self.hit("artworks", 0)?;
+                ensure!(
+                    self.gallery().browser.selection.contains("Moonrise")
+                        && self.gallery().browser.selection.keys().count() == 1
+                );
+            }
+            Demo::Tree => {
+                self.hit("directory", 1)?;
+                self.key("right")?;
+                ensure!(self.gallery().browser.expanded.contains("Coast"));
+                self.key("right")?;
+                ensure!(self.gallery().browser.folder.as_str() == "Dune trail");
+                self.key("down")?;
+                ensure!(self.gallery().browser.folder.as_str() == "North beach");
+                self.save("example-tree")?;
+                self.key("left")?;
+                self.key("left")?;
+                ensure!(
+                    self.gallery().browser.folder.as_str() == "Coast"
+                        && !self.gallery().browser.expanded.contains("Coast")
+                );
+                let top = self.rect("directory", 0)?;
+                self.click(point(top.left() + px(18.), top.center().y));
+                self.settle();
+                ensure!(
+                    !self.gallery().browser.expanded.contains("Journal")
+                        && self.gallery().browser.folder.as_str() == "Coast",
+                    "Disclosure must not also select the parent"
+                );
+            }
+
+            Demo::Well => {
+                let from = self.at("cover-a", 0)?;
+                let to = self.at("cover-b", 0)?;
+                for (event, at) in [
+                    (Pointer::Move, from),
+                    (Pointer::Down, from),
+                    (Pointer::Drag, from + point(px(20.), px(0.))),
+                    (Pointer::Drag, to),
+                    (Pointer::Up, to),
+                ] {
+                    self.dispatch(event, at);
+                    self.draw(0.03);
+                }
+                self.settle();
+                ensure!(
+                    self.gallery().wells.present == [true, true],
+                    "Image transfer failed"
+                );
+                self.hit("cover-a", 0)?;
+                self.key("delete")?;
+                ensure!(
+                    self.gallery().wells.present == [false, true],
+                    "Keyboard removal failed"
+                );
+                self.hit("cover-a", 0)?;
+                ensure!(self.gallery().wells.present == [true, true]);
+            }
             _ => return Ok(false),
         }
         Ok(true)
