@@ -1,46 +1,48 @@
-GPUI Liquid Glass | Windows x64
-https://github.com/tylevnovik/gpui-liquid-glass
+GPUI Liquid Glass 0.2.0  |  Windows x64
 
-Extract the ZIP before starting. No Rust installation, account or service is needed.
+Extract the entire ZIP. No Rust installation, account or server is required.
+Start with glass-playground.exe. Its three views share one native window.
 
-glass-playground.exe
-  Drag the lens over the letters and release it. Turn on Animate to try springs
-  if Windows has animations off. Select a scene below the lens. Use Controls to
-  change presets or compare solid surfaces. Copy Rust copies the six parameters.
-  Components contains 12 live examples. Use Ctrl+F to search the sidebar.
-  Click Jump in Pagination or select a node in Graph view. Each example has
-  a reset action and a short Rust usage snippet.
+  Lens         Drag the lens over lettering. Adjust the optics and change scenes.
+  Controls     Tune the springs, compare solid surfaces or copy the Rust values.
+  Components   Try 59 examples. Ctrl+F finds a component by name, topic or UIKit
+               class. Enter opens the first result. Use Reset to start over.
+               Try UIColorWell, UISegmentedControl, P99 and the inspector panel.
 
-files.exe
-  A read-only folder browser. It starts in the working directory.
-  Press Ctrl+O to choose another folder, Ctrl+F to search, Alt+Left to go back.
-  Supported plain text previews read up to 4 KiB plus a truncation check.
+The optional HTML reader uses the installed Microsoft Edge WebView2 Runtime
+for three local chapters. Reader mode also works without the runtime.
+Use sample input. Only use Paste, Copy or the system file dialog on purpose.
 
-quick_start.exe
-  The Backdrop example. Choose a scene, then press Apply.
+files.exe            Read-only file browser. Ctrl+O chooses a folder. Ctrl+F
+                     filters the list. Alt+Left goes back. Text previews are
+                     limited to the first 4 KiB plus a truncation check.
+receipt_scanner.exe  Choose Try sample, cancel and retry. Processing is
+                     simulated. Dropped files aren't opened or uploaded.
+ranked_bars.exe      Select a habitat with the pointer or Tab and Enter.
+quick_start.exe      Choose a backdrop and select Apply.
 
-The renderer needs Direct3D 11. High contrast or disabled system transparency
-can select solid surfaces. Session settings are in memory. These executables
-have no Authenticode signature. Compare the ZIP's SHA-256 to the companion
-.sha256 file from the release before extracting it.
+Requires Direct3D 11. High contrast or disabled transparency can select
+solid surfaces. Motion follows your OS preferences unless overridden.
+The apps are unsigned. Compare the archive with the release SHA-256.
 
 中文使用说明
 
-请先解压整个 ZIP。无需安装 Rust，无需登录，也不用启动后台服务。
+完整解压后打开 glass-playground.exe。无需安装 Rust、登录或启动后台服务。
+Lens 用于拖动镜片、切换背景和调整光学参数。Controls 可以调整弹性、阻尼和实色模式。
+Components 收录 59 个交互示例。按 Ctrl+F 搜索组件名、UIKit 类名或 P99，按 Enter 打开首项。
+示例右上角可重置。可尝试切换指标、拖动分段控件、跳页、调色和检查器面板。
 
-glass-playground.exe    玻璃实验台。按住镜片拖动后松开，底部切换背景。
-                        如果系统关闭动画，可在右侧打开 Animate。
-                        Controls 可选预设，Copy Rust 复制当前参数。
-                        Components 里可操作 12 类组件，Ctrl+F 搜索。
-                        试试拖动跳页、展开表格或选择网络节点。
-                        右上角可重置示例，Copy Rust 复制组件用法。
-files.exe               只读文件管理器。Ctrl+O 选择文件夹，Ctrl+F 筛选，
-                        Alt+左方向键后退。支持文本文件开头 4 KiB 的预览。
-quick_start.exe         最小示例。选择背景，点 Apply 应用。
+Web view 可以用系统已有的 WebView2 打开三个内置章节，缺少运行时也能阅读。
+请使用示例内容。粘贴、复制和系统文件对话框由用户主动操作。
 
-需要支持 Direct3D 11 的 Windows x64。高对比度或系统关闭透明效果时可能使用
-实色界面。设置只在本次运行中生效。程序未作 Authenticode 签名。
-使用前可通过 PowerShell 比较压缩包和 Release 附带校验文件的 SHA-256。
+files.exe            只读文件管理器。Ctrl+O 选择文件夹，Ctrl+F 筛选，Alt+左方向键后退。
+                     文本预览最多读取前 4 KiB，另读一个字节判断是否截断。
+receipt_scanner.exe  收据界面示例。Try sample 可体验取消与重试，处理过程为模拟，不打开或上传拖入的文件。
+ranked_bars.exe      用鼠标或 Tab 与 Enter 选择排名条。
+quick_start.exe      最小示例。选择背景，点 Apply 应用。
+
+需要支持 Direct3D 11 的 Windows x64。高对比度或关闭透明效果时可使用实色界面。
+程序未做 Authenticode 签名。请在解压前用 PowerShell 核对发行页提供的 SHA-256。
 
 Get-FileHash .\gpui-liquid-glass-*-windows-x86_64.zip -Algorithm SHA256
 

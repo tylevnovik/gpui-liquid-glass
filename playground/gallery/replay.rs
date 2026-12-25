@@ -6,6 +6,7 @@ use anyhow::{Result, ensure};
 use glass::capture::Pointer;
 
 mod controls;
+mod web;
 
 impl Driver<'_> {
     // A fast development pass by page name. --verify always runs every page.
@@ -81,7 +82,7 @@ impl Driver<'_> {
         self.settle();
         Ok(())
     }
-    fn demo(&mut self, demo: Demo) -> Result<()> {
+    pub(crate) fn demo(&mut self, demo: Demo) -> Result<()> {
         let index = demo.position();
         let rail = &self.gallery().navigation.scroll;
         let bounds = rail.bounds();

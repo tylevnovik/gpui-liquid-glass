@@ -222,13 +222,10 @@ impl Autocomplete {
             })
             // Keep the text plane legible even on the first frame. Move
             // away from the field in the direction chosen by placement.
-            .content(panel.with_animation(
+            .content(crate::motion::suggestions(
                 SharedString::from(format!("suggestions-{id}")),
-                Animation::new(std::time::Duration::from_millis(210)).with_easing(|t| {
-                    let rest = 1. - t;
-                    1. - rest * rest * (2.4 * rest - 1.4)
-                }),
-                move |el, t| el.top(px((if up { 6. } else { -6. }) * (1. - t))),
+                panel,
+                up,
             ));
         popup.into_any_element()
     }

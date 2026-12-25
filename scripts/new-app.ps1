@@ -33,7 +33,7 @@ edition = "2024"
 publish = false
 
 [dependencies]
-gpui-liquid-glass = { path = "$path" }
+gpui-liquid-glass = { path = "$path", default-features = false }
 
 [features]
 capture = ["gpui-liquid-glass/capture"]

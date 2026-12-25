@@ -3,6 +3,8 @@
 use super::*;
 use crate::{components::menu as lens, motion::menu::Motion};
 use gpui::base::FocusTrapElement;
+mod bar;
+pub use bar::MenuBar;
 
 #[derive(Clone)]
 enum Target<T> {
@@ -17,6 +19,7 @@ pub struct MenuCommand<T> {
     checked: bool,
     danger: bool,
     separator: bool,
+    disabled: bool,
     target: Target<T>,
 }
 impl<T> MenuCommand<T> {
@@ -29,6 +32,7 @@ impl<T> MenuCommand<T> {
             checked: false,
             danger: false,
             separator: false,
+            disabled: false,
         }
     }
     pub fn new(label: impl Into<SharedString>, action: T) -> Self {
@@ -56,18 +60,35 @@ impl<T> MenuCommand<T> {
         self.danger = true;
         self
     }
+    /// Keep the command in its familiar place when it cannot be performed.
+    pub fn disabled(mut self, disabled: bool) -> Self {
+        self.disabled = disabled;
+        self
+    }
+    fn enabled(&self) -> bool {
+        !self.disabled && !matches!(&self.target, Target::Submenu(items) if items.is_empty())
+    }
     pub fn separated(mut self) -> Self {
         self.separator = true;
         self
     }
 }
+// Search at most one cycle. A menu consisting of unavailable commands
+// still accepts Escape and a change of top-level menu.
+fn next_enabled<T>(entries: &[MenuCommand<T>], from: usize, backwards: bool) -> Option<usize> {
+    let n = entries.len();
+    (0..n)
+        .map(|offset| (from % n + if backwards { n - offset } else { offset }) % n)
+        .find(|&i| entries[i].enabled())
+}
+
 fn level<'a, T>(
     mut items: &'a [MenuCommand<T>],
     path: &[usize],
 ) -> Option<(&'a [MenuCommand<T>], Option<&'a SharedString>)> {
     let mut title = None;
     for &i in path {
-        let item = items.get(i)?;
+        let item = items.get(i).filter(|item| item.enabled())?;
         title = Some(&item.label);
         if let Target::Submenu(children) = &item.target {
             items = children
@@ -89,6 +110,8 @@ struct State {
     spring: Motion,
     scroll: ScrollHandle,
     restore: Option<FocusHandle>,
+    headings: Vec<Bounds<Pixels>>,
+    root: usize,
 }
 impl State {
     fn new(w: &mut Window, cx: &mut Context<Self>) -> Self {
@@ -110,6 +133,8 @@ impl State {
             spring: Default::default(),
             scroll: ScrollHandle::new(),
             restore: None,
+            headings: vec![],
+            root: 0,
         }
     }
     fn show(
@@ -163,7 +188,7 @@ impl State {
         w: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if !self.open {
+        if !self.open || !choice.enabled() {
             return;
         }
         match &choice.target {
@@ -195,17 +220,29 @@ impl State {
         let key = e.keystroke.key.as_str();
         let n = entries.len();
         let before = self.hot;
+        let prev = || next_enabled(entries, (before + n - 1) % n, true).unwrap_or(before);
+        let next = || next_enabled(entries, before + 1, false).unwrap_or(before);
         match key {
-            "up" => self.hot = (self.hot + n - 1) % n,
-            "down" => self.hot = (self.hot + 1) % n,
-            "left" if compact => self.hot = (self.hot + n - 1) % n,
-            "right" if compact => self.hot = (self.hot + 1) % n,
-            "home" => self.hot = 0,
-            "end" => self.hot = n - 1,
+            "up" => self.hot = prev(),
+            "down" => self.hot = next(),
+            "left" if compact => self.hot = prev(),
+            "right" if compact => self.hot = next(),
+            "home" => self.hot = next_enabled(entries, 0, false).unwrap_or(before),
+            "end" => self.hot = next_enabled(entries, n - 1, true).unwrap_or(before),
             "left" | "escape" if !self.path.is_empty() => self.back(cx),
             "escape" => self.close(w, cx),
             "right" if matches!(entries[self.hot].target, Target::Submenu(_)) => {
                 self.apply(self.hot, &entries[self.hot], run, w, cx)
+            }
+            "left" | "right" if self.path.is_empty() && !self.headings.is_empty() => {
+                let count = self.headings.len();
+                self.switch(
+                    (self.root + if key == "right" { 1 } else { count - 1 }) % count,
+                    cx,
+                );
+                w.prevent_default();
+                cx.stop_propagation();
+                return;
             }
             "enter" | "space" if !e.is_held => self.apply(self.hot, &entries[self.hot], run, w, cx),
             _ => {}
@@ -288,25 +325,20 @@ impl<T: Clone + 'static> RenderOnce for ContextMenu<T> {
             id,
             label,
             target,
-            mut commands,
+            commands,
             primary,
             editor,
             run,
             compact,
         } = self;
-        commands.retain(|e| !matches!(&e.target,Target::Submenu(c) if c.is_empty()));
-        if commands.is_empty() {
-            return div().child(target);
-        }
         let p = Palette::get(cx);
         let state = w.use_keyed_state((ElementId::from(id), "context"), cx, State::new);
-        let frame = state.update(cx, |s, cx| {
-            if level(&commands, &s.path).is_none_or(|(r, _)| r.is_empty()) {
-                s.path.clear();
-                s.hot = 0;
+        if commands.is_empty() {
+            if state.read(cx).open {
+                state.update(cx, |s, cx| s.close(w, cx))
             }
-            s.spring.draw(w, cx)
-        });
+            return div().child(target);
+        }
         let s = state.read(cx);
         let bounds = state.clone();
         let keyboard = editor.clone();
@@ -353,6 +385,48 @@ impl<T: Clone + 'static> RenderOnce for ContextMenu<T> {
                 }
             }));
         let host = div().relative().child(button);
+        PopupMenu {
+            id,
+            label,
+            commands,
+            run,
+            compact,
+        }
+        .render(host, &state, w, cx)
+    }
+}
+
+// One overlay, one focus owner and one material for context, edit and
+// menu-bar commands. The host (document target or headings) stays in layout.
+struct PopupMenu<T> {
+    id: &'static str,
+    label: SharedString,
+    commands: Vec<MenuCommand<T>>,
+    run: Handler<T>,
+    compact: bool,
+}
+
+impl<T: Clone + 'static> PopupMenu<T> {
+    fn render(self, host: Div, state: &Entity<State>, w: &mut Window, cx: &mut App) -> Div {
+        let Self {
+            id,
+            label,
+            commands,
+            run,
+            compact,
+        } = self;
+        let p = Palette::get(cx);
+        let frame = state.update(cx, |s, cx| {
+            if level(&commands, &s.path).is_none_or(|(r, _)| r.is_empty()) {
+                s.path.clear();
+                s.hot = 0;
+                s.scroll.set_offset(Default::default());
+            }
+            let entries = level(&commands, &s.path).expect("valid path").0;
+            s.hot = next_enabled(entries, s.hot.min(entries.len() - 1), false).unwrap_or(0);
+            s.spring.draw(w, cx)
+        });
+        let s = state.read(cx);
         let Some(frame) = frame else { return host };
         let (entries, back) = level(&commands, &s.path).expect("sanitized menu path");
         let n = entries.len();
@@ -384,6 +458,7 @@ impl<T: Clone + 'static> RenderOnce for ContextMenu<T> {
         for (i, entry) in entries.iter().enumerate() {
             let item = entry.clone();
             let click = run.clone();
+            let disabled = !item.enabled();
             let danger = item.danger;
             let color = if danger { p.minus } else { p.ink };
             let separator = i > 0 && item.separator;
@@ -399,7 +474,9 @@ impl<T: Clone + 'static> RenderOnce for ContextMenu<T> {
                 .px(px(10.))
                 .gap(px(9.))
                 .rounded(px(13.))
-                .when(i == active, |d| d.bg(p.shade(if p.dark { 34 } else { 19 })))
+                .when(!disabled && i == active, |d| {
+                    d.bg(p.shade(if p.dark { 34 } else { 19 }))
+                })
                 .when_some(entry.icon.filter(|_| !compact), |d, g| {
                     d.child(icon(g, 17., color))
                 })
@@ -424,22 +501,26 @@ impl<T: Clone + 'static> RenderOnce for ContextMenu<T> {
                 .id(("command", i))
                 .role(Role::MenuItem)
                 .aria_label(entry.label.clone())
-                .aria_selected(i == active)
-                .cursor_pointer()
-                .on_mouse_move(w.listener_for(&state, move |s, _, _, cx| {
-                    if s.hot != i {
-                        s.hot = i;
-                        cx.notify()
-                    }
-                }))
-                .on_mouse_down(MouseButton::Left, |_, w, cx| {
-                    w.prevent_default();
-                    cx.stop_propagation()
+                .aria_selected(!disabled && i == active)
+                .when(disabled, |d| d.opacity(0.42))
+                .when(!disabled, |d| {
+                    d.cursor_pointer()
+                        .on_mouse_move(w.listener_for(state, move |s, _, _, cx| {
+                            if s.hot != i {
+                                s.hot = i;
+                                cx.notify()
+                            }
+                        }))
+                        .on_mouse_down(MouseButton::Left, |_, w, cx| {
+                            w.prevent_default();
+                            cx.stop_propagation()
+                        })
+                        .on_click(w.listener_for(state, move |s, _, w, cx| {
+                            s.apply(i, &item, &click, w, cx);
+                            cx.stop_propagation()
+                        }))
                 })
-                .on_click(w.listener_for(&state, move |s, _, w, cx| {
-                    s.apply(i, &item, &click, w, cx);
-                    cx.stop_propagation()
-                }));
+                .a11y_disabled(disabled);
             list = list.child(
                 col()
                     .flex_shrink_0()
@@ -484,7 +565,7 @@ impl<T: Clone + 'static> RenderOnce for ContextMenu<T> {
                         .role(Role::MenuItem)
                         .aria_label(title.clone())
                         .on_mouse_down(MouseButton::Left, |_, w, _| w.prevent_default())
-                        .on_click(w.listener_for(&state, |s, _, _, cx| s.back(cx))),
+                        .on_click(w.listener_for(state, |s, _, _, cx| s.back(cx))),
                 )
             })
             .child(rows)
@@ -515,17 +596,34 @@ impl<T: Clone + 'static> RenderOnce for ContextMenu<T> {
             .absolute()
             .inset_0()
             .id((id, 2usize))
+            .when(!s.headings.is_empty(), |d| {
+                d.on_mouse_move(w.listener_for(state, |s, e: &MouseMoveEvent, _, cx| {
+                    if s.open
+                        && let Some(i) = s.heading_at(e.position)
+                        && i != s.root
+                    {
+                        s.switch(i, cx)
+                    }
+                }))
+            })
             .on_mouse_down(
                 MouseButton::Left,
-                w.listener_for(&state, |s, _, w, cx| {
-                    s.close(w, cx);
+                w.listener_for(state, |s, e: &MouseDownEvent, w, cx| {
+                    if e.button == MouseButton::Left
+                        && let Some(i) = s.heading_at(e.position)
+                        && i != s.root
+                    {
+                        s.switch(i, cx)
+                    } else {
+                        s.close(w, cx);
+                    }
                     w.prevent_default();
                     cx.stop_propagation()
                 }),
             )
             .on_mouse_down(
                 MouseButton::Right,
-                w.listener_for(&state, |s, _, w, cx| {
+                w.listener_for(state, |s, _, w, cx| {
                     s.close(w, cx);
                     w.prevent_default();
                     cx.stop_propagation()
@@ -542,7 +640,7 @@ impl<T: Clone + 'static> RenderOnce for ContextMenu<T> {
             .child(veil)
             .child(panel)
             .on_scroll(|_, _, cx| cx.stop_propagation())
-            .on_key_down(w.listener_for(&state, move |s, e, w, cx| {
+            .on_key_down(w.listener_for(state, move |s, e, w, cx| {
                 s.hot = s.hot.min(keys.len() - 1);
                 s.key(e, &keys, compact, &run, w, cx)
             }))
@@ -644,7 +742,22 @@ impl RenderOnce for EditMenu {
 }
 #[cfg(test)]
 mod tests {
-    use super::{MenuCommand, level, origin, point, px, size};
+    use super::{MenuCommand, level, next_enabled, origin, point, px, size};
+    #[test]
+    fn unavailable_commands_do_not_capture_keyboard_selection() {
+        let items = [
+            MenuCommand::new("Undo", 0).disabled(true),
+            MenuCommand::new("Redo", 1),
+            MenuCommand::submenu("More", []),
+            MenuCommand::new("Cut", 2),
+        ];
+        assert_eq!(next_enabled(&items, 0, false), Some(1));
+        assert_eq!(next_enabled(&items, 0, true), Some(3));
+        assert_eq!(next_enabled(&items, 2, false), Some(3));
+        assert_eq!(next_enabled(&items[0..1], 0, true), None);
+        assert_eq!(next_enabled(&items[0..0], 0, true), None);
+        assert!(level(&items, &[2]).is_none());
+    }
     #[test]
     fn edge_placement_and_invalidated_path() {
         let screen = size(px(760.), px(560.));

@@ -24,12 +24,16 @@ serde = { version = "1", features = ["derive"], optional = true }
 [target.'cfg(windows)'.dependencies]
 gpui_renderer_d3d11 = { version = "=0.3.0", features = ["liquid-glass"] }
 raw-window-handle = "0.6"
+base64 = { version = "0.23.1", optional = true }
+webview2-com = { version = "0.39.1", optional = true }
 windows = { version = "0.62", features = [
     "UI_ViewManagement", "Win32_Foundation", "Win32_Graphics_Dwm",
     "Wdk_System_SystemServices", "Win32_System_SystemInformation",
 ] }
 
 [features]
+default = ["webview"]
+webview = ["dep:webview2-com", "dep:base64"]
 capture = ["gpui-kit/test-support", "windows/Win32_Graphics_Gdi", "windows/Win32_UI_WindowsAndMessaging"]
 
 [profile.dev]

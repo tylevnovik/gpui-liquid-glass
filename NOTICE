@@ -8,5 +8,11 @@ See vendor/gpui_renderer_d3d11/LICENSE-APACHE and the renderer README.
 The examples use icons from GPUI Kit Assets. The Lucide and Feather notices
 for these assets are reproduced in docs/LICENSE-LUCIDE.
 
-Receipt Scanner illustrations are distributed under the MIT license.
-See examples/receipt_scanner/assets/LICENSE.
+The Playground and Receipt Scanner use illustrations under the MIT license.
+See examples/receipt_scanner/assets/LICENSE or licenses/LICENSE-ILLUSTRATIONS
+in the portable distribution.
+
+The optional Web view uses webview2-rs (MIT). The bindings ship the
+Microsoft.Web.WebView2 1.0.3800.47 static loader. The browser runtime is
+not bundled. See docs/licenses/webview2-* in source and the webview2
+notices and THIRD-PARTY.txt in the portable distribution.

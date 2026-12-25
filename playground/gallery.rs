@@ -14,6 +14,7 @@ use glass::{
 };
 use gpui::component::input::{Input, InputEvent, InputState};
 
+mod bar;
 mod basic;
 mod browser;
 mod catalog;
@@ -26,8 +27,12 @@ mod editing;
 mod editing_list;
 mod effects;
 mod format;
+mod help;
 mod imports;
 mod inputs;
+mod inspection;
+mod keypad;
+mod labels;
 mod layout;
 mod navigation;
 mod panels;
@@ -131,6 +136,11 @@ pub(super) struct Gallery {
     paste: paste::PasteSample,
     reading: reading::Reading,
     selection: selection::SelectionDemo,
+    menu_bar: bar::Desk,
+    inspection: inspection::Photos,
+    help: help::Help,
+    labels: labels::ReadingStyle,
+    pad: keypad::Typing,
     rank: Option<usize>,
     ascending: bool,
     drop_tab: usize,
@@ -251,6 +261,11 @@ impl Gallery {
             paste: paste::PasteSample::default(),
             reading: reading::Reading::default(),
             selection: selection::SelectionDemo::default(),
+            menu_bar: bar::Desk::default(),
+            inspection: inspection::Photos::default(),
+            help: help::Help::default(),
+            labels: labels::ReadingStyle::default(),
+            pad: keypad::Typing::new(w, cx),
             rank: None,
             ascending: false,
             drop_tab: 0,
@@ -262,6 +277,16 @@ impl Gallery {
         self.inputs.editor = None;
         self.inputs.tag_open = false;
         self.notice.clear();
+        if !active || self.current != Demo::Web {
+            self.help.live = false;
+            self.help.status = None;
+        }
+        if !active || self.current != Demo::Inspector {
+            self.inspection.open = false;
+        }
+        if !active || self.current != Demo::Picker {
+            self.selection.notes = false;
+        }
         self.document.glide.cancel();
         if active {
             w.focus(&self.focus, cx);
@@ -412,6 +437,12 @@ impl Gallery {
             Demo::Picker => self.picker_demo(p, cx),
             Demo::Segments => self.segments_demo(p, cx),
             Demo::Switches => self.switches_demo(width, p, cx),
+            Demo::BarMenu => self.bar_demo(p, cx),
+            Demo::Inspector => self.inspect_demo(p, cx),
+            Demo::Web => self.help_demo(p, cx),
+            Demo::Labels => self.labels_demo(width, p, cx),
+            Demo::Lockups => self.lockups_demo(p, cx),
+            Demo::Keyboard => self.keyboard_demo(p, cx),
             Demo::Shell => self.shell(width, p, cx),
         }
     }

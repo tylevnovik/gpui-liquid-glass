@@ -62,9 +62,20 @@ impl Render for Summary {
 
 fn main() {
     #[cfg(feature = "capture")]
-    if let Some(dir) = std::env::var_os("RANKED_BARS_VERIFY") {
-        verify(dir.into());
-        return;
+    {
+        let mut args = std::env::args_os().skip(1);
+        let output = if args.next().as_deref() == Some(std::ffi::OsStr::new("--verify")) {
+            Some(
+                args.next()
+                    .expect("Pass a new output directory after --verify"),
+            )
+        } else {
+            std::env::var_os("RANKED_BARS_VERIFY")
+        };
+        if let Some(dir) = output {
+            verify(dir.into());
+            return;
+        }
     }
     gpui_liquid_glass::run("Observations", Settings::default(), |_, _| Summary {
         picked: None,

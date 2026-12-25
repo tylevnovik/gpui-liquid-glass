@@ -18,6 +18,8 @@ EXES = {
     "glass-playground.exe": "glass-playground.exe",
     "files.exe": "examples/files.exe",
     "quick_start.exe": "examples/quick_start.exe",
+    "receipt_scanner.exe": "examples/receipt_scanner.exe",
+    "ranked_bars.exe": "examples/ranked_bars.exe",
 }
 LICENSE = re.compile(r"^(licen[sc]e|copying|copyright|notice|unlicense)", re.I)
 
@@ -76,6 +78,12 @@ def notices(entries: list[dict]) -> str:
             texts["rust-i18n workspace LICENSE"] = i18n_text
         if name == "taffy" and version == "0.16.1":
             texts["upstream LICENSE"] = (ROOT / "docs/licenses/taffy-MIT.txt").read_text(encoding="utf-8")
+        if name in {"webview2-com", "webview2-com-macros", "webview2-com-sys"}:
+            if license_id != "MIT" or version not in {"0.39.1", "0.8.1"}:
+                raise ValueError(f"Review WebView2 binding and loader notices for {key}")
+            texts["webview2-rs workspace LICENSE"] = (
+                ROOT / "docs/licenses/webview2-rs-MIT.txt"
+            ).read_text(encoding="utf-8")
         if name == "seahash" and version == "4.1.0":
             # The crate declares MIT and does not include a separate notice.
             authors = ", ".join(pkg["authors"])
@@ -150,6 +158,9 @@ def main() -> None:
         z.write(ROOT / "LICENSE", "LICENSE")
         z.write(ROOT / "NOTICE", "NOTICE")
         z.write(ROOT / "docs/LICENSE-LUCIDE", "licenses/LICENSE-LUCIDE")
+        z.write(ROOT / "examples/receipt_scanner/assets/LICENSE", "licenses/LICENSE-ILLUSTRATIONS")
+        for note in ("webview2-LICENSE.txt", "webview2-NOTICE.txt"):
+            z.write(ROOT / "docs/licenses" / note, "licenses/" + note)
         z.write(ROOT / "vendor/gpui_renderer_d3d11/LICENSE-APACHE", "licenses/LICENSE-GPUI")
         z.write(ROOT / "vendor/gpui_renderer_d3d11/README.md", "licenses/RENDERER.md")
         z.write(sysroot / "share/doc/rust/COPYRIGHT-library.html", "licenses/COPYRIGHT-library.html")

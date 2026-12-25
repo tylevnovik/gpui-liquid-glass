@@ -150,3 +150,105 @@ impl Driver<'_> {
         Ok(())
     }
 }
+
+// Each cut enters a page through the sidebar and waits for it to settle.
+// Keep every intermediate frame of the actual interaction, including release.
+impl Take<'_, '_> {
+    fn cut(&mut self, page: gallery::Demo, start: &str) -> Result<()> {
+        self.driver.demo(page)?;
+        self.pos = self.driver.at(start, 0)? + point(px(-128.), px(38.));
+        self.driver.dispatch(Action::Move, self.pos);
+        self.pause(14, false)?;
+        println!("Cut {page:?} at frame {}", self.frame);
+        Ok(())
+    }
+    fn grab(&mut self, id: &str) -> Result<()> {
+        self.glide(self.driver.at(id, 0)?, 24, -9.)?;
+        self.tick(Some(Action::Down), true)?;
+        self.pause(7, true)
+    }
+    fn release(&mut self) -> Result<()> {
+        self.tick(Some(Action::Up), true)?;
+        self.pause(17, true)?;
+        self.pause(21, false)
+    }
+}
+
+impl Driver<'_> {
+    pub(super) fn component_film(&mut self) -> Result<()> {
+        use gallery::Demo;
+        ensure!(
+            Palette::get(self.cx).glass,
+            "Recording requires Windows transparency"
+        );
+        self.settle();
+        self.click(self.at("view", 2)?);
+        self.settle();
+        let mut take = Take {
+            driver: self,
+            frame: 0,
+            pos: At::default(),
+            pressed: false,
+        };
+        take.cut(Demo::Group, "merge")?;
+        take.rail("separation", 0.18, 0.96, 0.09)?;
+        take.click("combine", 1, 23, 21)?;
+        take.click("combine", 2, 18, 25)?;
+        take.pause(13, false)?;
+
+        take.cut(Demo::Tabs, "destinations")?;
+        take.grab("destinations")?;
+        take.glide(take.driver.at("destinations", 3)?, 34, -7.)?;
+        take.glide(take.driver.at("destinations", 1)?, 22, 4.)?;
+        take.release()?;
+
+        take.cut(Demo::Picker, "latency-picker")?;
+        let bars = take.driver.rect("latency-bars", 0)?;
+        take.click("latency-picker", 0, 23, 26)?;
+        take.click("sheet-options", 1, 30, 32)?;
+        ensure!(bars == take.driver.rect("latency-bars", 0)?);
+        take.click("latency-help", 0, 34, 35)?;
+        take.pause(11, false)?;
+        take.driver.key("escape")?;
+        take.driver.settle();
+
+        appearance::set_mode(glass::Mode::Dark, take.driver.w, take.driver.cx);
+        take.driver.settle();
+        take.cut(Demo::Colors, "start-ink")?;
+        take.click("start-ink", 0, 22, 19)?;
+        take.click("color-mode", 1, 23, 16)?;
+        let spectrum = take.driver.rect("start-ink-spectrum", 0)?;
+        let mid = spectrum.center();
+        let delta = point(spectrum.size.width * 0.35, spectrum.size.height * 0.21);
+        take.grab("start-ink-spectrum")?;
+        take.glide(mid + delta, 29, -24.)?;
+        take.glide(mid - delta, 34, 23.)?;
+        take.release()?;
+        take.driver.key("escape")?;
+        take.driver.settle();
+
+        take.cut(Demo::Sheets, "edit-sheet")?;
+        take.click("edit-sheet", 0, 22, 29)?;
+        take.click("print-copies", 2, 21, 14)?;
+        take.grab("print")?;
+        take.glide(point(take.pos.x, px(76.)), 32, -9.)?;
+        take.release()?;
+        take.click("print-head", 2, 29, 26)?;
+
+        take.cut(Demo::Inspector, "show-inspector")?;
+        take.click("show-inspector", 0, 24, 23)?;
+        take.grab("photo-inspector")?;
+        let end = take.pos + point(px(-146.), px(124.));
+        take.glide(end, 35, 28.)?;
+        take.release()?;
+        ensure!(take.driver.at("photo-inspector", 0)? == end);
+        take.click("inspected-photo", 2, 30, 23)?;
+        take.click("photo-stars", 3, 32, 28)?;
+        take.pause(41, false)?;
+        println!(
+            "Rendered {} component frames at a logical 60 Hz",
+            take.frame
+        );
+        Ok(())
+    }
+}

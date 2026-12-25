@@ -11,6 +11,14 @@ pub struct Preview {
     pub menu: Option<(Bounds<Pixels>, Frame)>,
 }
 impl Global for Preview {}
+thread_local! {
+    pub(crate) static WEB_WINDOWS: std::cell::Cell<usize>=const {std::cell::Cell::new(0)};
+}
+/// Number of live native HTML controllers on this test thread.
+pub fn web_windows() -> usize {
+    WEB_WINDOWS.get()
+}
+
 pub fn record(id: &str, bounds: &[Bounds<Pixels>], cx: &mut App) {
     if cx.has_global::<Preview>() {
         let map = &mut cx.global_mut::<Preview>().rects;

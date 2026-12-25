@@ -18,6 +18,7 @@ pub enum Capture {
     Gallery(PathBuf),
     Tour(PathBuf),
     Film(PathBuf),
+    ComponentFilm(PathBuf),
 }
 impl Capture {
     pub fn from_args() -> Option<Self> {
@@ -32,6 +33,7 @@ impl Capture {
             Some("--tour") => Some(Self::Tour(output())),
             Some("--gallery") => Some(Self::Gallery(output())),
             Some("--verify") => Some(Self::Verify(output())),
+            Some("--component-film") => Some(Self::ComponentFilm(output())),
             Some("--film") => Some(Self::Film(output())),
             _ => std::env::var_os("GLASS_SNAPSHOT").map(|p| Self::Snapshot(p.into())),
         }
@@ -63,11 +65,14 @@ pub async fn run(
         "The image view did not load its embedded artwork"
     );
     let tour = matches!(request, Capture::Tour(_));
+    let components = matches!(request, Capture::ComponentFilm(_));
     let gallery = matches!(request, Capture::Gallery(_));
+    // A development-only second pass over the same controls without backdrop reads.
+    let solid = (gallery || tour) && std::env::var_os("GLASS_SOLID").is_some();
     let (dir, movie) = match request {
         Capture::Tour(dir) | Capture::Gallery(dir) => (dir, false),
         Capture::Verify(dir) => (dir, false),
-        Capture::Film(dir) => (dir, true),
+        Capture::Film(dir) | Capture::ComponentFilm(dir) => (dir, true),
         _ => unreachable!(),
     };
     std::fs::create_dir_all(&dir)?;
@@ -82,9 +87,15 @@ pub async fn run(
                 out: &dir,
                 now: start,
             };
+            if solid {
+                appearance::set_material(glass::Surface::Solid, driver.w, driver.cx);
+                ensure!(!Palette::get(driver.cx).glass);
+            }
             driver.draw(0.);
             driver.draw(0.2);
-            if movie {
+            if components {
+                driver.component_film()
+            } else if movie {
                 driver.film()
             } else if tour {
                 driver.tour(false)
@@ -95,6 +106,39 @@ pub async fn run(
             }
         })
     })??;
+    let web_tour = tour
+        && std::env::var("GLASS_TOUR")
+            .unwrap_or_default()
+            .split(',')
+            .any(|word| "web view".contains(&word.trim().to_lowercase()));
+    if (!movie && !gallery && !tour) || web_tour {
+        let mut phase = 0;
+        let deadline = Instant::now() + Duration::from_secs(20);
+        for tick in 0u64.. {
+            let done = cx.update(|cx| {
+                handle.update(cx, |_, w, cx| {
+                    let mut d = Driver {
+                        w,
+                        cx,
+                        view: &view,
+                        out: &dir,
+                        now: start + Duration::from_secs(1680) + Duration::from_millis(40 * tick),
+                    };
+                    d.web_step(&mut phase)
+                })
+            })??;
+            if done {
+                break;
+            }
+            ensure!(
+                Instant::now() < deadline,
+                "Web reader timed out in step {phase}"
+            );
+            cx.background_executor()
+                .timer(Duration::from_millis(40))
+                .await;
+        }
+    }
     if !movie && !tour {
         // Each update is a real transaction. Input observers and IME
         // submission events run between steps, as they do with a user.
@@ -128,6 +172,11 @@ pub async fn run(
                 if tour {
                     driver.tour(true)
                 } else if gallery {
+                    appearance::set_mode(glass::Mode::Dark, driver.w, driver.cx);
+                    appearance::set_motion(Motion::Reduced, driver.w, driver.cx);
+                    if solid {
+                        ensure!(!Palette::get(driver.cx).glass)
+                    }
                     driver.draw(0.);
                     driver.gallery_frames(true)
                 } else {

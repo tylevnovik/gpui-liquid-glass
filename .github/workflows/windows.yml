@@ -2,9 +2,9 @@ name: Windows
 on:
   push:
     branches: [main]
-    paths-ignore: ['**.md', 'docs/**', 'NOTICE', 'LICENSE']
+    paths: ['**', '!**.md', '!docs/**', 'docs/uikit.md', '!NOTICE', '!LICENSE']
   pull_request:
-    paths-ignore: ['**.md', 'docs/**', 'NOTICE', 'LICENSE']
+    paths: ['**', '!**.md', '!docs/**', 'docs/uikit.md', '!NOTICE', '!LICENSE']
   workflow_dispatch:
 
 permissions:
@@ -32,5 +32,7 @@ jobs:
         run: cargo +stable clippy --locked --all-targets --all-features -- -D warnings
       - name: Default configuration
         run: cargo +stable check --locked --all-targets
+      - name: Offline reader without WebView2
+        run: cargo +stable test --locked --all-targets --no-default-features
       - name: Public API
         run: cargo +stable doc --locked --all-features --no-deps

@@ -39,18 +39,20 @@ catalog! {
     Pages, "Page control", GalleryHorizontal, "Navigation", "carousel dots paging pages scrubbing uipagecontrol uipageviewcontroller", "Drag across the dots to preview a collection. Move outside and release to abandon the preview.";
     Image, "Image view", Image, "Navigation", "image zoom fit cover pan preview pinch photo well uiimageview uipinchgesturerecognizer", "Double-click to zoom. Drag the enlarged artwork, use + or − to adjust, and press Esc to fit.";
     Scrolling, "Scrolling tab bar", PanelBottom, "Navigation", "uiscrollview uiscrolledgeeffect hard soft fade blur accessory uitabbarcontroller minimize down compact expand tabs bottom bar uibarminimization uitabaccessory", "Scroll down to minimize the tab bar. Scroll up or tap the remaining tab to expand it. Advance the itinerary in either layout.";
-    Calendar, "Calendar", CalendarDays, "Pickers", "dates calendar month range multi select first weekday uicalendarview uicalendarselectionrange uicalendarselectionsingledate uicalendarselectionmultidate", "Pick a date or mark a range. Select the month name to jump. Use arrows to move and Enter to choose.";
+    Calendar, "Calendar", CalendarDays, "Pickers", "dates calendar month range multi select first weekday uicalendarview uicalendarselectionsingledate uicalendarselectionmultidate", "Pick a date or mark a range. Select the month name to jump. Use arrows to move and Enter to choose.";
     Wheels, "Date & time", Clock3, "Pickers", "wheels picker date time clock minute interval hours period uidatepicker uipickerview", "Open the date, then drag a wheel or use the mouse wheel. Choose a minute interval or a 24-hour clock.";
-    Colors, "Color wells", Palette, "Pickers", "colors colour picker spectrum grid rgb opacity drag drop uicolorwell uicolorpickerviewcontroller", "Click either color well to mix a gradient. Drag one color onto the other to match them.";
+    Colors, "Color wells", Palette, "Pickers", "colors colour picker spectrum grid rgb opacity drag drop uicolorwell uicolorpickerviewcontroller uicolorpicker", "Click either color well to mix a gradient. Drag one color onto the other to match them.";
     Fonts, "Font picker", Type, "Pickers", "type typography search family system text size font picker uifontpickerviewcontroller uifontdescriptor", "Open the family menu and type part of a name. Press ↑ or ↓ to preview a match, then Enter. Try local fonts or change the size.";
     Photos, "Image picker", Image, "Pickers", "uiimagepickercontroller photo library thumbnails photos gallery album phpickerviewcontroller", "Choose a cover. Change the selection, then press Escape to keep the previous cover or Choose to apply the new one.";
     Documents, "Document picker", FolderOpen, "Pickers", "uidocumentpickerviewcontroller file open save folder browse select multiple", "Try the system dialog. This demo keeps only the number of paths. Choosing a destination never creates a file.";
-    Picker, "Pop-up & popover", ChevronDown, "Pickers", "picker pop up button annotated choice hints metric p99 百分位 指标 uipopupbutton uibutton uimenu uiaction uipopoverpresentationcontroller", "Choose a metric. Each abbreviation has a Chinese explanation. Open How to read this for details, or hide one reading.";
+    Picker, "Pop-up & popover", ChevronDown, "Pickers", "picker pop up button annotated choice hints metric p99 百分位 指标 nspopupbutton uibutton uimenu uiaction uipopoverpresentationcontroller", "Choose a metric. Each abbreviation has a Chinese explanation. Open How to read this for details, or hide one reading.";
     Search, "Search & tokens", Search, "Text & input", "uisearchbar field chips filters scope cancel uisearchtextfield uisearchcontroller uisearchtoken", "Filter the collection by name, scope and tags. With an empty query, Backspace removes the last tag.";
     Fields, "Text fields", TextCursorInput, "Text & input", "account password secure sign in username textarea text view validation edit uitextfield uitextview", "Use sample text only. Try an empty title, edit multiple lines and toggle the sample password. Nothing is sent.";
     Code, "Digit entry", Hash, "Text & input", "otp pin code passcode digits verification uitextcontenttype onetimecode", "Enter six sample digits. Backspace edits, Delete clears, and Ctrl+V accepts one complete code.";
     Formatting, "Text formatting", Highlighter, "Text & input", "text format bold italic underline highlight strike style attributes uitextformattingcoordinator uitextformattingviewcontroller", "Select words in the editor or use Select all. Combine styles, edit the text and compare the formatted preview.";
     Paste, "Paste control", Clipboard, "Text & input", "uipastecontrol paste clipboard button files image text", "Switch the button label or the sample data. Paste counts items without displaying or keeping their contents. The default source is private to the demo.";
+    Labels, "Labels & boxes", ALargeSmall, "Text & input", "label title semantic type dynamic scale accessibility group box truncation uilabel uifont nsattributedstring", "Raise the reading size, switch alignment or limit the body to a single line. Use Copy to copy the entire paragraph.";
+    Keyboard, "Onscreen keyboard", Keyboard, "Text & input", "virtual keyboards numeric decimal phone qwerty email url uikeyboardtype keyboard input accessory", "Select a layout. Type a sample with the on-screen keys or your hardware keyboard. Done records the length only.";
     Prefs, "Grouped list", SlidersHorizontal, "Lists & collections", "settings radio group disclosure checkbox switch section table inset grouped selection uitableview insetgrouped", "Pick a sound with the arrow keys. Expand Alerts to toggle channels individually or together.";
     Edit, "Swipe & reorder", ArrowUpDown, "Lists & collections", "edit drag move actions delete undo swipe list table uicontextualaction uiswipeactionsconfiguration uitableview", "Drag a row to the left or press ← for actions. Reorder with the handle or Ctrl + ↑ / ↓. Esc cancels a drag.";
     Refresh, "Pull to refresh", RefreshCw, "Lists & collections", "scroll view activity progress uirefreshcontrol pane news", "Scroll the feed. Drag down from the top to refresh, or focus it and press F5. Let go early to cancel.";
@@ -63,8 +65,12 @@ catalog! {
     Activity, "Share & activities", Share, "Presentation", "activityviewcontroller copy favorite share panel uiactivityviewcontroller uiactivity uiactivityitemprovider", "Share a title with a local collection or mark it as a favorite. Only Copy title writes to your clipboard.";
     Context, "Context menus", MousePointer2, "Presentation", "right click secondary commands submenu menu shortcuts shift f10 uicontextmenuinteraction uicontextmenuconfiguration uimenu uiaction uikeycommand", "Right-click the entry, press Shift + F10, or use More. Pick a destination with the arrows. Escape returns to the previous menu.";
     EditMenu, "Edit menu", TextCursorInput, "Presentation", "copy cut paste edit menu selection text field uieditmenuinteraction uieditmenuconfiguration", "Right-click the title or press Shift + F10. Select All, then open the menu again to see the selection commands.";
+    BarMenu, "Menu bar", Menu, "Presentation", "command application window bar menu disabled keyboard uimenubuilder uimenusystem uimenu uiaction", "Select File to add a page. Move across headings or press ← or →. Try Undo and Redo, then change the cover using the View submenu.";
+    Inspector, "Inspector panel", PanelRightOpen, "Presentation", "panel document inspector hud supplementary nonmodal move uipresentationcontroller", "Open the inspector and change the selected scene. Drag its title or focus it and use the arrow keys. Home restores its position. Esc closes it.";
     Stacks, "Stack view", SquareStack, "Layout", "uistackview alignment vertical horizontal spacing automatic equal distribution responsive layout boxes", "Arrange the shortcuts. Change direction, spacing or alignment, then add or remove a shortcut. Select any of them.";
     Columns, "Column view", Columns3, "Layout", "files browser columns resizing hierarchy inspector navigation", "Browse a folder with the arrow keys. Drag a divider or adjust it with ← or →. Double-click to reset. Switch to Outline to keep your selection.";
+    Web, "Web view", Globe, "Layout", "wkwebview webkit webview2 local html reading pages help", "Browse the offline guide. Open in WebView2 to use the embedded HTML reader. Expand a note in the document. Return to Reader at any time.";
+    Lockups, "Image lockups", GalleryHorizontalEnd, "Layout", "focus card tvos caption poster icon header lockup", "Choose a landscape with the pointer or with Tab and Enter. Watch how the focused art and caption move together. Toggle the captions.";
     Group, "Glass groups", Blend, "Materials", "container merge spacing liquid glass button group uiglasscontainereffect uiglasseffect", "Change the gap or merge distance. Switch to Separate, save a scene, then use the arrows to compare backgrounds.";
     Effects, "Visual effects", Layers, "Materials", "uivisualeffectview blur tint vibrancy transparency uivisualeffect uiblureffect uivibrancyeffect uicoloreffect", "Drag the sliders to adjust a live backdrop. Compare the grid with and without blur.";
     Viewer, "Large content", Accessibility, "Accessibility", "large content viewer interaction preview hold icons uilargecontentviewerinteraction uilargecontentvieweritem", "Hold a symbol until its name appears, then slide and release. Move off the bar to cancel. Hold F1 to preview the focused item.";
@@ -73,6 +79,15 @@ catalog! {
 }
 
 impl Demo {
+    // The input observer normalizes the query once per change.
+    fn matches_query(self, filter: &str) -> bool {
+        let name = self.name().to_lowercase();
+        self.tags().contains(filter)
+            || name.contains(filter)
+            || name.replace(' ', "").contains(filter)
+            || self.section().to_lowercase().contains(filter)
+    }
+
     #[cfg(feature = "capture")]
     pub(crate) fn position(self) -> usize {
         let mut section = "";
@@ -338,6 +353,32 @@ let tabs = TabBar::new("places", items, self.active)
     .child(Slider::new("volume", "Level", level, adjust).step(0.05))
     .child(Switch::new("mute", "Mute", muted, toggle))"#
                 .into(),
+            Self::BarMenu => r#"MenuBar::new("desk", "Notebook", run)
+    .menu("File", [MenuCommand::new("New Page", Cmd::New)])
+    .menu("Edit", [MenuCommand::new("Undo", Cmd::Undo)
+        .disabled(!can_undo)])"#
+                .into(),
+            Self::Inspector => r#"Inspector::new("inspector", "Details", open,
+    self.details(self.selection), close)
+    .size(265., 226.).top_inset(70.)"#
+                .into(),
+            Self::Web => r#"div().h(px(210.)).child(
+    WebView::new("help", "Guide", include_str!("guide.html"))
+        .fallback(self.native_guide())
+        .on_status(report))"#
+                .into(),
+            Self::Labels => r#"GroupBox::new("notes", "Trail notes",
+    Label::new(description).style(LabelStyle::Body)
+        .scale(reading_scale).lines(2))
+    .footer("Saved on this device")"#
+                .into(),
+            Self::Lockups => r#"Lockup::new("coast", "Coast", cover, choose)
+    .caption("12 images").selected(selected)"#
+                .into(),
+            Self::Keyboard => r#"VirtualKeyboard::new("pad", &self.editor, done)
+    .layout(KeyboardLayout::Decimal)
+    .decimal_separator('.')"#
+                .into(),
             Self::Shell => r#"let shell = WindowShell::measure(self.collapsed,
     &mut self.slide, w, cx);
 let bar = WindowShell::titlebar(width, w.is_maximized(),
@@ -351,11 +392,10 @@ shell.overlay(p, &self.scroll, bar)"#
 impl Gallery {
     pub(super) fn matches(&self) -> impl Iterator<Item = Demo> + use<> {
         let filter = self.filter.clone();
-        Demo::ALL.iter().copied().filter(move |d| {
-            d.tags().contains(&filter)
-                || d.name().to_lowercase().contains(&filter)
-                || d.name().to_lowercase().replace(' ', "").contains(&filter)
-        })
+        Demo::ALL
+            .iter()
+            .copied()
+            .filter(move |d| d.matches_query(&filter))
     }
 
     pub(super) fn rail(
@@ -694,6 +734,30 @@ impl Gallery {
                 self.selection.level = 0.65;
                 self.selection.muted = false;
             }
+            Demo::BarMenu => {
+                self.menu_bar = Default::default();
+            }
+            Demo::Inspector => {
+                self.inspection = Default::default();
+            }
+            Demo::Web => {
+                self.help = Default::default();
+            }
+            Demo::Labels => {
+                self.labels.size = 0;
+                self.labels.center = false;
+                self.labels.limit = false;
+                self.labels.copied = false;
+            }
+            Demo::Lockups => {
+                self.labels.artwork = 0;
+                self.labels.short = false;
+            }
+            Demo::Keyboard => {
+                clear(&self.pad.field, w, cx);
+                self.pad.layout = 0;
+                self.pad.count = None;
+            }
             Demo::Shell => {
                 self.collapsed = false;
                 self.data.folder = 0;
@@ -730,5 +794,81 @@ impl Gallery {
                     .rounded(p.radius(7., 17.))
                     .bg(p.shade(11)),
             )
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Demo;
+    use std::collections::HashSet;
+
+    #[test]
+    fn index_follows_the_sidebar_without_duplicates_or_orphans() {
+        let index = include_str!("../../docs/uikit.md");
+        let mut names = HashSet::new();
+        let mut groups = HashSet::new();
+        let mut previous_group = "";
+        let mut entries = index.lines().filter(|line| line.starts_with("| ["));
+        for &page in Demo::ALL {
+            assert!(names.insert(page.name().to_lowercase()), "{page:?}");
+            if page.section() != previous_group {
+                previous_group = page.section();
+                assert!(
+                    groups.insert(previous_group),
+                    "split section {previous_group}"
+                );
+            }
+            let line = entries.next().expect("missing page in docs/uikit.md");
+            assert!(
+                line.starts_with(&format!("| [{}](../playground/gallery/", page.name())),
+                "index out of order at {page:?}"
+            );
+            assert!(page.matches_query(&page.name().to_lowercase()));
+            assert!(!page.help().is_empty());
+        }
+        assert!(entries.next().is_none(), "extra page in docs/uikit.md");
+    }
+
+    #[test]
+    fn find_controls_by_reference_name_or_usage() {
+        use Demo::*;
+        for (query, page) in [
+            ("UIActivityIndicatorView", Progress),
+            ("UIAlertController", Alerts),
+            ("UIBarButtonItem", Bars),
+            ("UIButton", Buttons),
+            ("UIDatePicker", Wheels),
+            ("UIPickerView", Wheels),
+            ("UIColorPickerViewController", Colors),
+            ("UIColorWell", Colors),
+            ("UIFontPickerViewController", Fonts),
+            ("UIImagePickerController", Photos),
+            ("UIImageView", Image),
+            ("UIPageControl", Pages),
+            ("UIProgressView", Progress),
+            ("UISearchBar", Search),
+            ("UISegmentedControl", Segments),
+            ("UISlider", Switches),
+            ("UIStackView", Stacks),
+            ("UIStepper", Stepper),
+            ("UISwitch", Switches),
+            ("UITextField", Fields),
+            ("UITextFormattingCoordinator", Formatting),
+            ("UITextView", Fields),
+            ("UIToolbar", Bars),
+            ("UIVisualEffectView", Effects),
+            ("WKWebView", Web),
+            ("UIGlassContainerEffect", Group),
+            ("P99", Picker),
+            ("百分位", Picker),
+            ("RankedBars", Ranking),
+        ] {
+            let filter = query.to_lowercase();
+            assert_eq!(
+                Demo::ALL.iter().copied().find(|d| d.matches_query(&filter)),
+                Some(page),
+                "{query}"
+            );
+        }
     }
 }

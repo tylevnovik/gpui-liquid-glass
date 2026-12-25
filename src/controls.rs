@@ -14,70 +14,79 @@ use std::{
 };
 
 mod buttons;
-mod scroll;
-pub use scroll::{EdgeStyle, ScrollEdgeEffect, ScrollView};
-mod paste;
-pub use paste::{PasteControl, PasteStyle};
-mod documents;
-pub use documents::{DocumentPicker, ImagePicker};
-mod formatting;
-pub use formatting::{FormattedText, FormattingBar, TextFormat};
-mod stack;
-pub use stack::{StackAlignment, StackDistribution, StackView};
-mod fonts;
-pub use fonts::{FontFamilies, FontPicker};
-mod viewer;
-pub use viewer::LargeContentViewer;
-mod effects;
-pub use effects::{GlassGroup, VisualEffectView};
-mod context;
-pub use context::{ContextMenu, EditMenu, MenuCommand};
-mod presentation;
-pub(crate) use presentation::window_layer;
-pub use presentation::{ActionSheet, ActivityView, Detent, Sheet, SheetAction};
+mod calendar;
+mod choice;
 mod collection;
+mod color;
+mod context;
+mod date;
+mod documents;
+mod editing;
+mod effects;
+mod fields;
+mod fonts;
+mod formatting;
+mod image;
+mod image_well;
+mod indicators;
+mod inspector;
+mod keyboard;
+mod labels;
+mod list;
+mod navigation;
+mod page;
+mod paste;
+mod popover;
+mod presentation;
+mod refresh;
+mod scroll;
+mod stack;
+mod stepper;
+mod viewer;
+mod web;
+mod wheel;
+
+pub use buttons::{ActionButton, ButtonStyle};
+pub use calendar::{CalendarEvent, CalendarLabels, CalendarView};
+pub use choice::{CheckState, Checkbox, RadioGroup};
 pub use collection::{
     CollectionEvent, CollectionItem, CollectionView, ColumnView, OutlineEvent, OutlineItem,
     OutlineView, Selection,
 };
-mod refresh;
-pub use refresh::RefreshControl;
-mod editing;
-pub use editing::{EditableList, EditableRow, ListEdit, SwipeAction};
-mod list;
-pub use list::{Disclosure, ListRow, ListSection};
-mod choice;
-pub use choice::{CheckState, Checkbox, RadioGroup};
-mod calendar;
-mod color;
-pub use calendar::{CalendarEvent, CalendarLabels, CalendarView};
 pub use color::{ColorPicker, ColorWell};
-mod fields;
-mod image;
-mod image_well;
+pub use context::{ContextMenu, EditMenu, MenuBar, MenuCommand};
+pub use date::DatePicker;
+pub use documents::{DocumentPicker, ImagePicker};
+pub use editing::{EditableList, EditableRow, ListEdit, SwipeAction};
+pub use effects::{GlassGroup, VisualEffectView};
 pub use fields::{
     DigitEntry, SearchAction, SearchBar, SearchToken, credential_fields, field_message, text_field,
     text_view,
 };
-pub use image_well::{ImageWell, ImageWellEvent};
-mod indicators;
+pub use fonts::{FontFamilies, FontPicker};
+pub use formatting::{FormattedText, FormattingBar, TextFormat};
 pub use image::ImageView;
-mod navigation;
-mod page;
-mod popover;
-pub use popover::Popover;
-mod date;
-pub use date::DatePicker;
+pub use image_well::{ImageWell, ImageWellEvent};
+pub use indicators::{ActivityIndicator, Gauge, ProgressView, Rating};
+pub use inspector::Inspector;
+pub use keyboard::{KeyboardLayout, VirtualKeyboard};
+pub use labels::{Emphasis, GroupBox, Label, LabelStyle, Lockup};
+pub use list::{Disclosure, ListRow, ListSection};
 pub use navigation::{
     BarAction, NavigationBar, ScrollingTabBar, TabBar, TabItem, Toolbar, path_control,
 };
 pub use page::{PageChange, PageControl};
-mod stepper;
-mod wheel;
-pub use buttons::{ActionButton, ButtonStyle};
-pub use indicators::{ActivityIndicator, Gauge, ProgressView, Rating};
+pub use paste::{PasteControl, PasteStyle};
+pub use popover::Popover;
+pub(crate) use presentation::window_layer;
+pub use presentation::{ActionSheet, ActivityView, Detent, Sheet, SheetAction};
+pub use refresh::RefreshControl;
+pub use scroll::{EdgeStyle, ScrollEdgeEffect, ScrollView};
+pub use stack::{StackAlignment, StackDistribution, StackView};
 pub use stepper::Stepper;
 pub use time::{Date, Month, Time, Weekday};
+pub use viewer::LargeContentViewer;
+pub use web::{WebStatus, WebView};
 pub use wheel::{TimePicker, WheelPicker};
 
 type Handler<T> = Rc<dyn Fn(&T, &mut Window, &mut App)>;

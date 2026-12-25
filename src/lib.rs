@@ -44,8 +44,9 @@ pub use tabs::{Slider, Switch, Tabs};
 pub use tuning::{Dynamics, Optics, Tuning};
 
 use gpui_kit::{
+    App, AppContext, Bounds, Context, Render, Styled, TaskExt, Window, WindowBounds, WindowOptions,
     component::{Root, TitleBar},
-    *,
+    px, rgba, size,
 };
 
 /// Geometry in logical pixels, shared by the interactive and capture hosts.

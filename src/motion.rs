@@ -1,7 +1,8 @@
 //! Motion is local to a window. GPUI owns the frame clock and the per-element springs.
+use gpui_kit as gpui;
 use gpui_kit::{
-    Animation, AnimationExt, App, Context, Div, ElementId, Pixels, ScrollDelta, ScrollEvent,
-    ScrollHandle, SpringAnimation, SpringConfig, SpringState, Window, point, prelude::*, px,
+    App, Context, Div, ElementId, Pixels, ScrollDelta, ScrollEvent, ScrollHandle, SpringAnimation,
+    SpringConfig, SpringState, Window, point, prelude::*, px,
 };
 use std::time::{Duration, Instant};
 
@@ -29,18 +30,74 @@ pub fn marker(target: f32) -> SpringAnimation<f32> {
 
 /// Enter once per page identity. Filtering, polling and row changes keep their position.
 pub fn enter(id: impl Into<ElementId>, body: Div) -> impl IntoElement {
-    body.with_animation(
-        id,
-        Animation::new(Duration::from_millis(240)).with_easing(|t| {
-            let rest = 1. - t;
-            1. - rest * rest * (1.9 * rest - 0.9)
-        }),
-        |el, t| {
-            el.relative()
-                .top(px(12. * (1. - t)))
-                .opacity(0.58 + 0.42 * t.min(1.))
-        },
-    )
+    Entrance {
+        id: id.into(),
+        body,
+        style: Arrival::Page,
+    }
+}
+
+/// Move away from the input without fading the text plane.
+pub(crate) fn suggestions(id: impl Into<ElementId>, body: Div, up: bool) -> impl IntoElement {
+    Entrance {
+        id: id.into(),
+        body,
+        style: Arrival::Suggestions { up },
+    }
+}
+
+#[derive(Clone, Copy)]
+enum Arrival {
+    Page,
+    Suggestions { up: bool },
+}
+
+impl Arrival {
+    fn frame(self, elapsed: Duration, reduced: bool) -> (f32, f32, bool) {
+        let (duration, offset, tension) = match self {
+            Self::Page => (Duration::from_millis(240), 12., 1.9),
+            Self::Suggestions { up } => {
+                (Duration::from_millis(210), if up { 6. } else { -6. }, 2.4)
+            }
+        };
+        if reduced || elapsed >= duration {
+            return (0., 1., false);
+        }
+        let t = elapsed.div_duration_f32(duration);
+        let rest = 1. - t;
+        let remaining = rest * rest * (1. - tension * t);
+        let alpha = match self {
+            Self::Page => 1. - 0.42 * remaining.max(0.),
+            Self::Suggestions { .. } => 1.,
+        };
+        (offset * remaining, alpha, true)
+    }
+}
+
+// GPUI's built-in tween uses its executor's clock. Use the same monotonic
+// sample as the lenses and anchor geometry, including in a frame replay.
+#[derive(gpui::IntoElement)]
+struct Entrance {
+    id: ElementId,
+    body: Div,
+    style: Arrival,
+}
+
+impl RenderOnce for Entrance {
+    fn render(self, w: &mut Window, cx: &mut App) -> impl IntoElement {
+        let current = now();
+        let start = w.use_keyed_state((self.id.clone(), "entrance"), cx, |_, _| current);
+        let elapsed = current.saturating_duration_since(*start.read(cx));
+        let (offset, alpha, running) = self.style.frame(elapsed, cx.reduce_motion());
+        if running {
+            w.request_animation_frame();
+        }
+        self.body
+            .id(self.id)
+            .relative()
+            .top(px(offset))
+            .opacity(alpha)
+    }
 }
 
 /// Split panes also feed the width calculations of tables and canvas plots, before layout.
@@ -214,6 +271,23 @@ impl Glide {
 mod tests {
     use super::*;
 
+    #[test]
+    fn page_and_suggestions_settle_on_the_same_clock_as_the_picker() {
+        let at = |millis| Duration::from_millis(millis);
+        let rest = (0., 1., false);
+        assert_eq!(Arrival::Page.frame(at(0), false), (12., 1. - 0.42, true));
+        assert!(Arrival::Page.frame(at(145), false).0 < 0.);
+        assert_eq!(Arrival::Page.frame(at(240), false), rest);
+        for (up, y) in [(true, 6.), (false, -6.)] {
+            let style = Arrival::Suggestions { up };
+            assert_eq!(style.frame(at(0), false), (y, 1., true));
+            assert_eq!(style.frame(at(210), false), rest);
+            for motion in [style, Arrival::Page] {
+                assert_eq!(motion.frame(at(0), true), rest);
+                assert_eq!(motion.frame(at(1_200), false), rest);
+            }
+        }
+    }
     #[test]
     fn pane_keeps_velocity_on_reversal_and_settles_after_a_stall() {
         let start = Instant::now();
