@@ -18,6 +18,7 @@ mod basic;
 mod browser;
 mod catalog;
 mod colors;
+mod commands;
 mod community;
 mod data;
 mod dates;
@@ -25,10 +26,12 @@ mod editing;
 mod editing_list;
 mod inputs;
 mod navigation;
+mod panels;
 mod refresh;
 #[cfg(feature = "capture")]
 mod replay;
 mod settings;
+mod sharing;
 mod visuals;
 mod well;
 pub(super) use catalog::Demo;
@@ -107,6 +110,9 @@ pub(super) struct Gallery {
     feed: refresh::Feed,
     browser: browser::Browser,
     wells: well::Wells,
+    panels: panels::Panels,
+    shares: sharing::Shares,
+    commands: commands::Commands,
     rank: Option<usize>,
     ascending: bool,
     drop_tab: usize,
@@ -215,6 +221,9 @@ impl Gallery {
             feed: refresh::Feed::default(),
             browser: browser::Browser::default(),
             wells: well::Wells::default(),
+            panels: panels::Panels::default(),
+            shares: sharing::Shares::default(),
+            commands: commands::Commands::new(w, cx),
             rank: None,
             ascending: false,
             drop_tab: 0,
@@ -249,6 +258,15 @@ impl Gallery {
     }
 
     fn key(&mut self, event: &KeyDownEvent, w: &mut Window, cx: &mut Context<Self>) {
+        if self.panels.alert.active() {
+            if let Some(accepted) = self.panels.alert.key(event, w, cx) {
+                self.alert_result(accepted, w, cx);
+            }
+            return;
+        }
+        if self.panels.level.is_some() || self.shares.sharing || self.shares.options {
+            return;
+        }
         let k = &event.keystroke;
         let key = k.key.as_str();
         let focused = |f: &Entity<InputState>| f.focus_handle(cx).is_focused(w);
@@ -343,6 +361,12 @@ impl Gallery {
             Demo::Grid => self.collection_demo(width, p, cx),
             Demo::Tree => self.outline_demo(p, cx),
             Demo::Well => self.well_demo(p, cx),
+            Demo::Alerts => self.alerts_demo(p, cx),
+            Demo::Sheets => self.sheets_demo(p, cx),
+            Demo::Actions => self.actions_demo(p, cx),
+            Demo::Activity => self.activity_demo(p, cx),
+            Demo::Context => self.context_demo(p, cx),
+            Demo::EditMenu => self.edit_menu_demo(p, cx),
             Demo::Shell => self.shell(width, p, cx),
         }
     }
@@ -397,6 +421,7 @@ impl Render for Gallery {
                     .child(rail)
                     .child(pane),
             )
+            .children(self.panels.alert.window_layer(w, cx, Self::alert_result))
             .children(
                 self.notice
                     .layer(Placement::Bottom, w, cx, |g| &mut g.notice),

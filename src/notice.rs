@@ -212,6 +212,9 @@ impl Notice {
             surface = surface.child(
                 row()
                     .id("dismiss-notice")
+                    .focusable()
+                    .tab_stop(true)
+                    .focus_visible(move |s| s.shadow(focus_ring(p.blue)))
                     .role(Role::Button)
                     .aria_label(crate::components::Labels::get(cx).dismiss)
                     .size(px(27.))

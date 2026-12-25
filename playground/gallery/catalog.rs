@@ -50,6 +50,12 @@ catalog! {
     Grid, "Collection view", LayoutGrid, "Lists & collections", "grid collection multiselect pictures gallery thumbnails", "Select a landscape. Shift extends the range, Ctrl toggles one item. Reverse the order or change tile size.";
     Tree, "Outline view", ListTree, "Lists & collections", "tree hierarchy folders keyboard expand collapse", "Use a chevron to expand a folder. With a row focused, press → to open it or enter it, and ← to return.";
     Well, "Image wells", ImagePlus, "Lists & collections", "images drag and drop paste preview imagewell choose", "Drag the sample image to the other well. Click either well to load the sample. Delete or Backspace clears a focused well.";
+    Alerts, "Alerts & notices", BellRing, "Presentation", "alert controller confirmation notifications error notice dialog", "Open the alert and try Enter before choosing an action. Use Tab or the arrow keys to choose, Esc to cancel. Try each notice.";
+    Sheets, "Sheets", PanelBottomOpen, "Presentation", "modal detent medium large resizable drawer sheet bottom drag presentation", "Open the print options. Pull the handle up to expand, drag down to dismiss. Only Done commits changes.";
+    Actions, "Action sheets", PanelBottom, "Presentation", "actionsheet destructive menu alternate choices cancel", "Pin, archive or delete a sample draft. Click outside or choose Cancel to keep it unchanged.";
+    Activity, "Share & activities", Share, "Presentation", "activityviewcontroller copy favorite share panel", "Share a title with a local collection or mark it as a favorite. Only Copy title writes to your clipboard.";
+    Context, "Context menus", MousePointer2, "Presentation", "right click secondary click commands submenu menu shortcuts shift f10", "Right-click the entry, press Shift + F10, or use More. Pick a destination with the arrows. Escape returns to the previous menu.";
+    EditMenu, "Edit menu", TextCursorInput, "Presentation", "copy cut paste edit menu selection text field", "Right-click the title or press Shift + F10. Select All, then open the menu again to see the selection commands.";
 }
 
 impl Demo {
@@ -238,6 +244,29 @@ OutlineView::new("folders", "Folders", [parent], cx.listener(Self::browse))"#
             Self::Well => r#"ImageWell::new("cover", "Choose cover", self.art.clone(),
     cx.listener(Self::set_cover))
     .on_import(cx.listener(Self::import_image))"#
+                .into(),
+            Self::Alerts => {
+                r#"self.alert.open(Question::new("Delete this entry?", detail, "Delete")
+    .destructive().cancel_label("Keep entry"), row_id, w, cx);
+// Bind the key handler and mount alert.window_layer(...) on the root."#
+                    .into()
+            }
+            Self::Sheets => r#"Sheet::new("print", "Print options", self.detent, content,
+    cx.listener(Self::set_detent)).medium_height(342.)
+    .trailing(done_button)"#
+                .into(),
+            Self::Actions => r#"ActionSheet::new("actions", title, self.open, options,
+    cx.listener(Self::decide)).cancel_label("Cancel")"#
+                .into(),
+            Self::Activity => r#"ActivityView::new("share", "Share entry", self.visible, preview,
+    cx.listener(Self::share)).destinations(apps).commands(actions)"#
+                .into(),
+            Self::Context => r#"ContextMenu::new("actions", "Entry", row, [
+    MenuCommand::new("Duplicate", Command::Copy).icon(Icon::Copy),
+], cx.listener(Self::perform))"#
+                .into(),
+            Self::EditMenu => r#"// Create the InputState with .context_menu(false).
+EditMenu::new("edit", "Title", &self.field, text_field(&self.field, false))"#
                 .into(),
             Self::Shell => r#"let shell = WindowShell::measure(self.collapsed,
     &mut self.slide, w, cx);
@@ -524,6 +553,29 @@ impl Gallery {
             }
             Demo::Well => {
                 self.wells = Default::default();
+            }
+            Demo::Alerts => {
+                self.panels.deleted = false;
+            }
+            Demo::Sheets => {
+                self.panels = Default::default();
+            }
+            Demo::Actions => {
+                self.shares = Default::default();
+            }
+            Demo::Activity => {
+                self.shares = Default::default();
+            }
+            Demo::Context => {
+                self.commands.pin = false;
+                self.commands.copies = 0;
+                self.commands.place = 0;
+                self.commands.trashed = false;
+            }
+            Demo::EditMenu => {
+                self.commands
+                    .description
+                    .update(cx, |f, cx| f.set_value("A morning on the coast", w, cx));
             }
             Demo::Shell => {
                 self.collapsed = false;

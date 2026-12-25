@@ -14,6 +14,11 @@ use std::{
 };
 
 mod buttons;
+mod context;
+pub use context::{ContextMenu, EditMenu, MenuCommand};
+mod presentation;
+pub(crate) use presentation::window_layer;
+pub use presentation::{ActionSheet, ActivityView, Detent, Sheet, SheetAction};
 mod collection;
 pub use collection::{
     CollectionEvent, CollectionItem, CollectionView, OutlineEvent, OutlineItem, OutlineView,

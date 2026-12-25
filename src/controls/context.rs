@@ -1,0 +1,658 @@
+//! Contextual commands live at the pointer or the keyboard target. Switching
+//! submenus preserves the anchor, window focus and the menu's optical surface.
+use super::*;
+use crate::{components::menu as lens, motion::menu::Motion};
+use gpui::base::FocusTrapElement;
+
+#[derive(Clone)]
+enum Target<T> {
+    Command(T),
+    Submenu(Vec<MenuCommand<T>>),
+}
+#[derive(Clone)]
+pub struct MenuCommand<T> {
+    label: SharedString,
+    icon: Option<Symbol>,
+    detail: Option<SharedString>,
+    checked: bool,
+    danger: bool,
+    separator: bool,
+    target: Target<T>,
+}
+impl<T> MenuCommand<T> {
+    fn item(label: impl Into<SharedString>, target: Target<T>) -> Self {
+        Self {
+            label: label.into(),
+            target,
+            icon: None,
+            detail: None,
+            checked: false,
+            danger: false,
+            separator: false,
+        }
+    }
+    pub fn new(label: impl Into<SharedString>, action: T) -> Self {
+        Self::item(label, Target::Command(action))
+    }
+    pub fn submenu(
+        label: impl Into<SharedString>,
+        children: impl IntoIterator<Item = Self>,
+    ) -> Self {
+        Self::item(label, Target::Submenu(children.into_iter().collect()))
+    }
+    pub fn icon(mut self, icon: Symbol) -> Self {
+        self.icon = Some(icon);
+        self
+    }
+    pub fn detail(mut self, detail: impl Into<SharedString>) -> Self {
+        self.detail = Some(detail.into());
+        self
+    }
+    pub fn checked(mut self, on: bool) -> Self {
+        self.checked = on;
+        self
+    }
+    pub fn destructive(mut self) -> Self {
+        self.danger = true;
+        self
+    }
+    pub fn separated(mut self) -> Self {
+        self.separator = true;
+        self
+    }
+}
+fn level<'a, T>(
+    mut items: &'a [MenuCommand<T>],
+    path: &[usize],
+) -> Option<(&'a [MenuCommand<T>], Option<&'a SharedString>)> {
+    let mut title = None;
+    for &i in path {
+        let item = items.get(i)?;
+        title = Some(&item.label);
+        if let Target::Submenu(children) = &item.target {
+            items = children
+        } else {
+            return None;
+        }
+    }
+    Some((items, title))
+}
+
+struct State {
+    focus: FocusHandle,
+    button: FocusHandle,
+    bounds: Bounds<Pixels>,
+    origin: Point<Pixels>,
+    open: bool,
+    path: Vec<usize>,
+    hot: usize,
+    spring: Motion,
+    scroll: ScrollHandle,
+    restore: Option<FocusHandle>,
+}
+impl State {
+    fn new(w: &mut Window, cx: &mut Context<Self>) -> Self {
+        let focus = cx.focus_handle();
+        cx.observe_window_activation(w, |s, w, cx| {
+            if !w.is_window_active() {
+                s.close(w, cx)
+            }
+        })
+        .detach();
+        Self {
+            focus,
+            button: cx.focus_handle().tab_stop(true),
+            bounds: Bounds::default(),
+            origin: Point::default(),
+            open: false,
+            path: vec![],
+            hot: 0,
+            spring: Default::default(),
+            scroll: ScrollHandle::new(),
+            restore: None,
+        }
+    }
+    fn show(
+        &mut self,
+        at: Option<Point<Pixels>>,
+        editor: Option<&Entity<InputState>>,
+        w: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if self.open {
+            return;
+        }
+        self.open = true;
+        self.origin = at.unwrap_or(self.bounds.center());
+        self.restore = Some(if let Some(editor) = editor {
+            editor.update(cx, |field, cx| {
+                field.set_selection_focus(Some(self.focus.clone()), cx)
+            });
+            editor.focus_handle(cx)
+        } else {
+            self.button.clone()
+        });
+        self.path.clear();
+        self.hot = 0;
+        self.scroll.set_offset(Default::default());
+        self.spring.toward(true);
+        w.focus(&self.focus, cx);
+        cx.notify();
+    }
+    fn close(&mut self, w: &mut Window, cx: &mut Context<Self>) {
+        if std::mem::take(&mut self.open) {
+            self.spring.toward(false);
+            if let Some(prev) = self.restore.take() {
+                w.focus(&prev, cx);
+            }
+            cx.notify();
+        }
+    }
+    fn back(&mut self, cx: &mut Context<Self>) {
+        if let Some(i) = self.path.pop() {
+            self.hot = i;
+            self.scroll.scroll_to_item(i);
+            cx.notify();
+        }
+    }
+    fn apply<T>(
+        &mut self,
+        index: usize,
+        choice: &MenuCommand<T>,
+        run: &Handler<T>,
+        w: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if !self.open {
+            return;
+        }
+        match &choice.target {
+            Target::Command(t) => {
+                self.close(w, cx);
+                run(t, w, cx);
+            }
+            Target::Submenu(children) if !children.is_empty() => {
+                self.path.push(index);
+                self.hot = 0;
+                self.scroll.set_offset(Default::default());
+                cx.notify()
+            }
+            _ => {}
+        }
+    }
+    fn key<T>(
+        &mut self,
+        e: &KeyDownEvent,
+        entries: &[MenuCommand<T>],
+        compact: bool,
+        run: &Handler<T>,
+        w: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if !self.open || entries.is_empty() {
+            return;
+        }
+        let key = e.keystroke.key.as_str();
+        let n = entries.len();
+        let before = self.hot;
+        match key {
+            "up" => self.hot = (self.hot + n - 1) % n,
+            "down" => self.hot = (self.hot + 1) % n,
+            "left" if compact => self.hot = (self.hot + n - 1) % n,
+            "right" if compact => self.hot = (self.hot + 1) % n,
+            "home" => self.hot = 0,
+            "end" => self.hot = n - 1,
+            "left" | "escape" if !self.path.is_empty() => self.back(cx),
+            "escape" => self.close(w, cx),
+            "right" if matches!(entries[self.hot].target, Target::Submenu(_)) => {
+                self.apply(self.hot, &entries[self.hot], run, w, cx)
+            }
+            "enter" | "space" if !e.is_held => self.apply(self.hot, &entries[self.hot], run, w, cx),
+            _ => {}
+        }
+        if before != self.hot {
+            self.scroll.scroll_to_item(self.hot);
+            cx.notify();
+        }
+        w.prevent_default();
+        cx.stop_propagation()
+    }
+}
+
+#[derive(gpui::IntoElement)]
+pub struct ContextMenu<T: Clone + 'static> {
+    id: &'static str,
+    label: SharedString,
+    target: AnyElement,
+    commands: Vec<MenuCommand<T>>,
+    run: Handler<T>,
+    primary: bool,
+    editor: Option<Entity<InputState>>,
+    compact: bool,
+}
+impl<T: Clone + 'static> ContextMenu<T> {
+    /// Right-click or press Shift+F10. Keep common commands available from the main UI too.
+    pub fn new(
+        id: &'static str,
+        label: impl Into<SharedString>,
+        target: impl IntoElement,
+        commands: impl IntoIterator<Item = MenuCommand<T>>,
+        run: impl Fn(&T, &mut Window, &mut App) + 'static,
+    ) -> Self {
+        Self {
+            id,
+            label: label.into(),
+            target: target.into_any_element(),
+            commands: commands.into_iter().collect(),
+            primary: false,
+            editor: None,
+            run: Rc::new(run),
+            compact: false,
+        }
+    }
+    /// Also use ordinary activation, e.g. for a dedicated More button.
+    pub fn primary(mut self) -> Self {
+        self.primary = true;
+        self
+    }
+}
+fn origin(
+    pointer: Point<Pixels>,
+    screen: Size<Pixels>,
+    width: Pixels,
+    h: Pixels,
+    compact: bool,
+) -> Point<Pixels> {
+    let padding = px(10.);
+    let max_x = (screen.width - width - padding).max(padding);
+    let max_y = (screen.height - h - padding).max(padding);
+    let above = pointer.y - h - px(12.);
+    let x = if compact {
+        pointer.x - width * 0.5
+    } else if pointer.x > max_x {
+        pointer.x - width
+    } else {
+        pointer.x
+    };
+    let y = if (compact || pointer.y > max_y) && above >= padding {
+        above
+    } else {
+        pointer.y + px(6.)
+    };
+    point(x.clamp(padding, max_x), y.clamp(padding, max_y))
+}
+
+impl<T: Clone + 'static> RenderOnce for ContextMenu<T> {
+    fn render(self, w: &mut Window, cx: &mut App) -> impl IntoElement {
+        let Self {
+            id,
+            label,
+            target,
+            mut commands,
+            primary,
+            editor,
+            run,
+            compact,
+        } = self;
+        commands.retain(|e| !matches!(&e.target,Target::Submenu(c) if c.is_empty()));
+        if commands.is_empty() {
+            return div().child(target);
+        }
+        let p = Palette::get(cx);
+        let state = w.use_keyed_state((ElementId::from(id), "context"), cx, State::new);
+        let frame = state.update(cx, |s, cx| {
+            if level(&commands, &s.path).is_none_or(|(r, _)| r.is_empty()) {
+                s.path.clear();
+                s.hot = 0;
+            }
+            s.spring.draw(w, cx)
+        });
+        let s = state.read(cx);
+        let bounds = state.clone();
+        let keyboard = editor.clone();
+        let attached = editor.is_some();
+        let button = div()
+            .relative()
+            .child(target)
+            .on_children_prepainted(move |b, _, cx| {
+                if let Some(r) = b.first() {
+                    bounds.update(cx, |s, _| s.bounds = *r)
+                }
+                #[cfg(feature = "capture")]
+                crate::capture::record(id, &b, cx);
+            })
+            .id(id)
+            .aria_label(label.clone())
+            .aria_expanded(s.open)
+            .when(!attached, |d| {
+                d.track_focus(&s.button)
+                    .role(Role::Button)
+                    .rounded(px(12.))
+                    .focus_visible(move |s| s.shadow(focus_ring(p.blue)))
+                    .when(primary, |d| d.cursor_pointer())
+                    .on_click(w.listener_for(&state, move |s, e: &ClickEvent, w, cx| {
+                        if primary || !matches!(e, ClickEvent::Mouse(_)) {
+                            s.show(e.mouse_position(), None, w, cx);
+                            cx.stop_propagation()
+                        }
+                    }))
+            })
+            .capture_any_mouse_down(w.listener_for(&state, move |s, e: &MouseDownEvent, w, cx| {
+                if e.button == MouseButton::Right {
+                    s.show(Some(e.position), editor.as_ref(), w, cx);
+                    w.prevent_default();
+                    cx.stop_propagation()
+                }
+            }))
+            .capture_key_down(w.listener_for(&state, move |s, e: &KeyDownEvent, w, cx| {
+                let key = &e.keystroke;
+                if (key.key == "f10" && key.modifiers.shift) || key.key == "contextmenu" {
+                    s.show(None, keyboard.as_ref(), w, cx);
+                    w.prevent_default();
+                    cx.stop_propagation();
+                }
+            }));
+        let host = div().relative().child(button);
+        let Some(frame) = frame else { return host };
+        let (entries, back) = level(&commands, &s.path).expect("sanitized menu path");
+        let n = entries.len();
+        let active = s.hot.min(n - 1);
+        let screen = w.viewport_size();
+        let width = px(if compact { n as f32 * 90. + 12. } else { 252. })
+            .min((screen.width - px(24.)).max(px(1.)));
+        let content_height = if compact {
+            39.
+        } else {
+            entries
+                .iter()
+                .enumerate()
+                .map(|(i, c)| row_height(c, i))
+                .sum::<f32>()
+        };
+        let back_height = if back.is_some() { 39. } else { 0. };
+        let height =
+            px(12. + content_height + back_height).min((screen.height - px(26.)).max(px(1.)));
+        let origin = origin(s.origin, screen, width, height, compact);
+        let progress = frame.height.clamp(0., 1.);
+        // Both axes start at the target and settle independently. Child text
+        // stays at reading size behind the expanding mask.
+        let dwidth = width * (0.21 + 0.79 * frame.width);
+        let dh = height * (0.26 + 0.74 * frame.height);
+        let x = origin.x + (width - dwidth) * ((s.origin.x - origin.x) / width).clamp(0., 1.);
+        let y = origin.y + (height - dh) * ((s.origin.y - origin.y) / height).clamp(0., 1.);
+        let mut list = if compact { row() } else { col() };
+        for (i, entry) in entries.iter().enumerate() {
+            let item = entry.clone();
+            let click = run.clone();
+            let danger = item.danger;
+            let color = if danger { p.minus } else { p.ink };
+            let separator = i > 0 && item.separator;
+            let submenu = matches!(item.target, Target::Submenu(_));
+            let line = row()
+                .relative()
+                .w_full()
+                .h(px(if compact {
+                    39.
+                } else {
+                    row_height(entry, i) - if separator { 9. } else { 0. }
+                }))
+                .px(px(10.))
+                .gap(px(9.))
+                .rounded(px(13.))
+                .when(i == active, |d| d.bg(p.shade(if p.dark { 34 } else { 19 })))
+                .when_some(entry.icon.filter(|_| !compact), |d, g| {
+                    d.child(icon(g, 17., color))
+                })
+                .child(
+                    col()
+                        .flex_1()
+                        .min_w_0()
+                        .gap(px(1.))
+                        .child(
+                            text(entry.label.clone(), 14., color)
+                                .when(compact, |d| d.text_center())
+                                .truncate(),
+                        )
+                        .when_some(entry.detail.clone(), |d, t| {
+                            d.child(text(t, 12., p.muted).truncate())
+                        }),
+                )
+                .when(entry.checked, |d| d.child(icon(Symbol::Check, 16., p.blue)))
+                .when(submenu, |d| {
+                    d.child(icon(Symbol::ChevronRight, 15., p.muted))
+                })
+                .id(("command", i))
+                .role(Role::MenuItem)
+                .aria_label(entry.label.clone())
+                .aria_selected(i == active)
+                .cursor_pointer()
+                .on_mouse_move(w.listener_for(&state, move |s, _, _, cx| {
+                    if s.hot != i {
+                        s.hot = i;
+                        cx.notify()
+                    }
+                }))
+                .on_mouse_down(MouseButton::Left, |_, w, cx| {
+                    w.prevent_default();
+                    cx.stop_propagation()
+                })
+                .on_click(w.listener_for(&state, move |s, _, w, cx| {
+                    s.apply(i, &item, &click, w, cx);
+                    cx.stop_propagation()
+                }));
+            list = list.child(
+                col()
+                    .flex_shrink_0()
+                    .when_else(compact, |d| d.flex_1().min_w_0(), |d| d.w_full())
+                    .when(separator, |d| {
+                        d.child(div().mx(px(10.)).my(px(4.)).h(px(1.)).bg(p.shade(32)))
+                    })
+                    .child(line),
+            );
+        }
+        #[cfg(feature = "capture")]
+        let list = {
+            let handle = s.scroll.clone();
+            list.on_children_prepainted(move |_, _, cx| {
+                crate::capture::record_scroll(&format!("{id}-items"), &handle, cx)
+            })
+        };
+        let keys = entries.to_vec();
+        let rows = list
+            .id((ElementId::from(id), "rows"))
+            .w_full()
+            .min_h_0()
+            .flex_1()
+            .overflow_y_scroll()
+            .track_scroll(&s.scroll);
+        let body = col()
+            .w(width)
+            .h(height)
+            .flex_shrink_0()
+            .p(px(6.))
+            .when_some(back, |d, title| {
+                d.child(
+                    row()
+                        .gap(px(6.))
+                        .px(px(8.))
+                        .h(px(39.))
+                        .flex_shrink_0()
+                        .child(icon(Symbol::ChevronLeft, 17., p.blue))
+                        .child(bold(title.clone(), 14., p.ink).truncate())
+                        .id((id, 1usize))
+                        .cursor_pointer()
+                        .role(Role::MenuItem)
+                        .aria_label(title.clone())
+                        .on_mouse_down(MouseButton::Left, |_, w, _| w.prevent_default())
+                        .on_click(w.listener_for(&state, |s, _, _, cx| s.back(cx))),
+                )
+            })
+            .child(rows)
+            .opacity((progress * 2. - 0.68).clamp(0., 1.));
+        let panel = col()
+            .absolute()
+            .left(x)
+            .top(y)
+            .w(dwidth)
+            .h(dh)
+            .occlude()
+            .rounded(if p.glass {
+                lens::radius(frame)
+            } else {
+                px(10.)
+            })
+            .shadow(lens::shadow(p, frame))
+            .overflow_hidden()
+            .when_else(
+                p.glass,
+                |d| d.child(lens::surface(p, frame, 0.)),
+                |d| d.bg(rgb(p.sheet)).border_1().border_color(p.stroke()),
+            )
+            .child(body)
+            .opacity((progress * 2.).clamp(0., 1.))
+            .on_mouse_move(|_, w, _| w.refresh());
+        let veil = div()
+            .absolute()
+            .inset_0()
+            .id((id, 2usize))
+            .on_mouse_down(
+                MouseButton::Left,
+                w.listener_for(&state, |s, _, w, cx| {
+                    s.close(w, cx);
+                    w.prevent_default();
+                    cx.stop_propagation()
+                }),
+            )
+            .on_mouse_down(
+                MouseButton::Right,
+                w.listener_for(&state, |s, _, w, cx| {
+                    s.close(w, cx);
+                    w.prevent_default();
+                    cx.stop_propagation()
+                }),
+            );
+        let overlay = div()
+            .absolute()
+            .inset_0()
+            .occlude()
+            .id((id, 3usize))
+            .role(Role::Menu)
+            .aria_label(label)
+            .track_focus(&s.focus)
+            .child(veil)
+            .child(panel)
+            .on_scroll(|_, _, cx| cx.stop_propagation())
+            .on_key_down(w.listener_for(&state, move |s, e, w, cx| {
+                s.hot = s.hot.min(keys.len() - 1);
+                s.key(e, &keys, compact, &run, w, cx)
+            }))
+            .focus_trap((ElementId::from(id), "overlay"), &s.focus);
+        host.child(super::presentation::window_layer(overlay, w))
+    }
+}
+fn row_height<T>(item: &MenuCommand<T>, index: usize) -> f32 {
+    let label = if item.detail.is_some() { 52. } else { 39. };
+    label + if item.separator && index > 0 { 9. } else { 0. }
+}
+
+use gpui::component::input::InputState;
+#[derive(Clone, Copy)]
+enum Edit {
+    Cut,
+    Copy,
+    Paste,
+    All,
+}
+/// A compact editing menu for a single-line native text field. Create its
+/// InputState with `.context_menu(false)` to avoid two menus on right-click.
+/// Copy and Cut are absent when the field is masked.
+#[derive(gpui::IntoElement)]
+pub struct EditMenu {
+    id: &'static str,
+    label: SharedString,
+    field: Entity<InputState>,
+    target: AnyElement,
+    titles: [SharedString; 4],
+}
+impl EditMenu {
+    pub fn new(
+        id: &'static str,
+        label: impl Into<SharedString>,
+        field: &Entity<InputState>,
+        target: impl IntoElement,
+    ) -> Self {
+        Self {
+            id,
+            label: label.into(),
+            field: field.clone(),
+            target: target.into_any_element(),
+            titles: [
+                "Cut".into(),
+                "Copy".into(),
+                "Paste".into(),
+                "Select All".into(),
+            ],
+        }
+    }
+    pub fn labels(mut self, titles: [SharedString; 4]) -> Self {
+        self.titles = titles;
+        self
+    }
+}
+impl RenderOnce for EditMenu {
+    fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
+        use gpui::base::input;
+        let field = self.field;
+        let s = field.read(cx);
+        let editor = field.clone();
+        let mut commands = vec![];
+        let [cut, copy, paste, all] = self.titles;
+        let caps = s.presentation();
+        if !caps.is_disabled() {
+            if !s.selected_range().is_empty() && !caps.is_masked() {
+                if s.is_editable() {
+                    commands.push(MenuCommand::new(cut, Edit::Cut));
+                }
+                commands.push(MenuCommand::new(copy, Edit::Copy));
+            }
+            if s.is_editable() {
+                commands.push(MenuCommand::new(paste, Edit::Paste));
+            }
+            if !s.value().is_empty() {
+                commands.push(MenuCommand::new(all, Edit::All));
+            }
+        }
+        let mut menu = ContextMenu::new(
+            self.id,
+            self.label,
+            self.target,
+            commands,
+            move |action, w, cx| {
+                let focus = field.focus_handle(cx);
+                match action {
+                    Edit::Cut => focus.dispatch_action(&input::Cut, w, cx),
+                    Edit::Copy => focus.dispatch_action(&input::Copy, w, cx),
+                    Edit::Paste => focus.dispatch_action(&input::Paste, w, cx),
+                    Edit::All => focus.dispatch_action(&input::SelectAll, w, cx),
+                }
+            },
+        );
+        menu.editor = Some(editor);
+        menu.compact = true;
+        menu
+    }
+}
+#[cfg(test)]
+mod tests {
+    use super::{MenuCommand, level, origin, point, px, size};
+    #[test]
+    fn edge_placement_and_invalidated_path() {
+        let screen = size(px(760.), px(560.));
+        let q = origin(point(px(758.), px(558.)), screen, px(250.), px(218.), false);
+        assert!(q.x <= px(500.) && q.y <= px(332.));
+        let items = [MenuCommand::submenu("More", [MenuCommand::new("One", 1)])];
+        assert!(level(&items, &[0]).is_some());
+        assert!(level(&items, &[0, 0]).is_none());
+        assert!(level(&items, &[8]).is_none());
+    }
+}

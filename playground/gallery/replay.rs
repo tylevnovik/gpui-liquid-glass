@@ -46,6 +46,30 @@ impl Driver<'_> {
     fn gallery(&self) -> &Gallery {
         self.view.read(self.cx).gallery.read(self.cx)
     }
+    fn secondary(&mut self, id: &str) -> Result<()> {
+        let position = self.at(id, 0)?;
+        self.dispatch(Pointer::Move, position);
+        self.draw(0.02);
+        for input in [
+            PlatformInput::MouseDown(MouseDownEvent {
+                button: MouseButton::Right,
+                position,
+                click_count: 1,
+                ..Default::default()
+            }),
+            PlatformInput::MouseUp(MouseUpEvent {
+                button: MouseButton::Right,
+                position,
+                click_count: 1,
+                ..Default::default()
+            }),
+        ] {
+            self.w.dispatch_event(input, self.cx);
+            self.draw(0.02);
+        }
+        self.settle();
+        Ok(())
+    }
     fn hit(&mut self, id: &str, index: usize) -> Result<()> {
         let at = self.at(id, index)?;
         let screen = self.w.viewport_size();

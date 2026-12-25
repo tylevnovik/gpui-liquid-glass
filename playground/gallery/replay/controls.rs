@@ -507,6 +507,200 @@ impl Driver<'_> {
                 self.hit("cover-a", 0)?;
                 ensure!(self.gallery().wells.present == [true, true]);
             }
+
+            Demo::Alerts => {
+                self.hit("ask-delete", 0)?;
+                ensure!(self.gallery().panels.alert.active());
+                self.save("example-alert")?;
+                self.key("enter")?;
+                ensure!(
+                    self.gallery().panels.alert.active(),
+                    "Unfocused alert auto-accepted"
+                );
+                self.key("escape")?;
+                self.settle();
+                ensure!(!self.gallery().panels.alert.active() && !self.gallery().panels.deleted);
+                self.hit("ask-delete", 0)?;
+                self.hit("dialog-actions", 0)?;
+                ensure!(!self.gallery().panels.deleted);
+                self.hit("ask-delete", 0)?;
+                self.key("right")?;
+                self.key("enter")?;
+                ensure!(self.gallery().panels.deleted);
+                for i in 0..4 {
+                    self.hit("notices", i)?;
+                }
+                ensure!(self.gallery().notice.failure().is_some());
+                self.save("example-notice-error")?;
+                self.hit("notice-parts", 2)?;
+                ensure!(!self.gallery().notice.dismissible());
+            }
+            Demo::Sheets => {
+                use glass::Detent::*;
+                self.hit("edit-sheet", 0)?;
+                ensure!(self.gallery().panels.level == Some(Medium));
+                self.save("example-medium")?;
+                self.hit("print-copies", 2)?;
+                ensure!(
+                    self.gallery().panels.draft == 1,
+                    "Stepper in sheet did not respond"
+                );
+                self.hit("include-notes", 1)?;
+                let grab = self.at("print", 0)?;
+                let top = point(grab.x, px(76.));
+                for (event, at) in [
+                    (Pointer::Down, grab),
+                    (Pointer::Drag, top),
+                    (Pointer::Up, top),
+                ] {
+                    self.dispatch(event, at);
+                    self.draw(0.05);
+                }
+                self.settle();
+                ensure!(
+                    self.gallery().panels.level == Some(Large),
+                    "Drag to large detent failed"
+                );
+                self.save("example-large")?;
+                self.key("down")?;
+                self.settle();
+                ensure!(self.gallery().panels.level == Some(Medium));
+                self.key("escape")?;
+                self.settle();
+                ensure!(
+                    self.gallery().panels.level.is_none()
+                        && self.gallery().panels.saved == 0
+                        && !self.gallery().panels.private
+                );
+                self.key("space")?;
+                self.settle();
+                ensure!(
+                    self.gallery().panels.level == Some(Medium),
+                    "Focus was not restored to source"
+                );
+                self.hit("print-copies", 2)?;
+                self.hit("print-head", 2)?;
+                ensure!(self.gallery().panels.saved == 1 && self.gallery().panels.level.is_none());
+                self.hit("edit-sheet", 0)?;
+                let grab = self.at("print", 0)?;
+                let down = grab + point(px(0.), px(211.));
+                for (event, at) in [
+                    (Pointer::Down, grab),
+                    (Pointer::Drag, down),
+                    (Pointer::Up, down),
+                ] {
+                    self.dispatch(event, at);
+                    self.draw(0.05);
+                }
+                self.settle();
+                ensure!(
+                    self.gallery().panels.level.is_none(),
+                    "Sheet should dismiss below the threshold"
+                );
+            }
+
+            Demo::Actions => {
+                self.hit("draft-trigger", 0)?;
+                ensure!(self.gallery().shares.options);
+                self.save("example-actions")?;
+                self.hit("draft-actions", 0)?;
+                ensure!(!self.gallery().shares.options && self.gallery().shares.pinned);
+                self.hit("draft-trigger", 0)?;
+                self.hit("draft-actions-cancel", 0)?;
+                ensure!(!self.gallery().shares.options && !self.gallery().shares.archived);
+                self.hit("draft-trigger", 0)?;
+                self.click(point(px(122.), px(244.)));
+                self.settle();
+                ensure!(
+                    !self.gallery().shares.options && self.gallery().current == Demo::Actions,
+                    "Dismissal leaked through to the sidebar"
+                );
+                self.hit("draft-trigger", 0)?;
+                self.key("tab")?;
+                self.key("shift-tab")?;
+                self.key("tab")?;
+                self.key("shift-tab")?;
+                self.key("enter")?;
+                self.settle();
+                ensure!(
+                    !self.gallery().shares.options && !self.gallery().shares.deleted,
+                    "Reverse Tab did not reach cancel"
+                );
+                self.hit("draft-trigger", 0)?;
+                self.hit("draft-actions", 2)?;
+                ensure!(self.gallery().shares.deleted);
+            }
+            Demo::Activity => {
+                self.hit("share-trigger", 0)?;
+                self.save("example-share")?;
+                self.hit("activities-destinations", 1)?;
+                ensure!(
+                    self.gallery().shares.saved == [false, true, false]
+                        && !self.gallery().shares.sharing
+                );
+                self.hit("share-trigger", 0)?;
+                self.hit("activities-commands", 1)?;
+                ensure!(self.gallery().shares.favorite);
+                self.hit("share-trigger", 0)?;
+                self.key("escape")?;
+                self.settle();
+                ensure!(!self.gallery().shares.sharing);
+            }
+
+            Demo::Context => {
+                self.secondary("entry-commands")?;
+                self.save("example-context")?;
+                self.hit("entry-commands-items", 0)?;
+                ensure!(self.gallery().commands.pin);
+                self.key("shift-f10")?;
+                self.settle();
+                self.hit("entry-commands-items", 2)?;
+                self.save("example-submenu")?;
+                self.key("down")?;
+                self.key("enter")?;
+                self.settle();
+                ensure!(self.gallery().commands.place == 1);
+                self.hit("entry-more", 0)?;
+                self.hit("entry-more-items", 1)?;
+                ensure!(self.gallery().commands.copies == 1);
+                self.secondary("entry-commands")?;
+                self.key("end")?;
+                self.key("escape")?;
+                self.settle();
+                ensure!(!self.gallery().commands.trashed);
+                self.secondary("entry-commands")?;
+                self.hit("entry-commands-items", 3)?;
+                ensure!(self.gallery().commands.trashed);
+                self.hit("restore-entry", 0)?;
+                ensure!(!self.gallery().commands.trashed);
+            }
+            Demo::EditMenu => {
+                self.hit("title-edits", 0)?;
+                self.secondary("title-edits")?;
+                self.key("end")?;
+                self.key("enter")?;
+                self.settle();
+                let field = self.gallery().commands.description.clone();
+                let input = field.read(self.cx);
+                ensure!(
+                    input.selected_range() == (0..input.value().len()),
+                    "Edit menu did not select text"
+                );
+                self.key("shift-f10")?;
+                self.settle();
+                self.save("example-edit-menu")?;
+                ensure!(
+                    field.read(self.cx).has_selection_focus(self.w, self.cx),
+                    "Selection lost its focus highlight"
+                );
+                ensure!(
+                    self.rect("title-edits-items", 3)?.size.width > px(1.),
+                    "Selection actions missing"
+                );
+                self.key("escape")?;
+                self.settle();
+                ensure!(field.focus_handle(self.cx).is_focused(self.w));
+            }
             _ => return Ok(false),
         }
         Ok(true)

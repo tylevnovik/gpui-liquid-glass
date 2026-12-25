@@ -1,7 +1,7 @@
 //! A decision blocks the current surface; a status message never does.
 //! Store the action separately from the outgoing pixels so it runs only once.
 use crate::{components::*, notice};
-use gpui_kit::{prelude::*, *};
+use gpui_kit::{base::FocusTrapElement, prelude::*, *};
 use std::time::{Duration, Instant};
 
 #[derive(Clone)]
@@ -66,7 +66,10 @@ impl<T> Dialog<T> {
             closed: None,
             previous: w.focused(cx),
             focus: cx.focus_handle(),
-            buttons: [cx.focus_handle(), cx.focus_handle()],
+            buttons: [
+                cx.focus_handle().tab_stop(true),
+                cx.focus_handle().tab_stop(true),
+            ],
         };
         // Enter must never confirm an action just because a key was still held.
         w.focus(&panel.focus, cx);
@@ -105,6 +108,16 @@ impl<T> Dialog<T> {
         None
     }
 
+    /// Mount from a child view while still blocking the entire window.
+    pub fn window_layer<V: 'static>(
+        &mut self,
+        w: &Window,
+        cx: &Context<V>,
+        answer: fn(&mut V, bool, &mut Window, &mut Context<V>),
+    ) -> Option<Div> {
+        self.layer(w, cx, answer)
+            .map(|dialog| crate::controls::window_layer(dialog, w))
+    }
     pub fn layer<V: 'static>(
         &mut self,
         w: &Window,
@@ -209,7 +222,9 @@ impl<T> Dialog<T> {
                             .overflow_y_scroll(),
                     ),
             )
-            .child(actions);
+            .child(actions)
+            .tab_group()
+            .focus_trap("question", &panel.focus);
         let shade = col();
         #[cfg(feature = "capture")]
         let shade = shade
