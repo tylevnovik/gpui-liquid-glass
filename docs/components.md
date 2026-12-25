@@ -16,7 +16,7 @@ The public crate is `gpui_liquid_glass`. [Quick start](../examples/quick_start.r
 | A toggle | `Switch::new(id, label, on, change)` | The callback receives `&()`. Toggle once and notify. |
 | A value | `Slider::new(id, label, fraction, change).width(230.)` | Fractions are 0 to 1. The callback receives `&f32`. Arrow keys adjust the value. Home and End reach the limits. |
 | Status | `Notice::default()` | Store on the view. Call `.done`, `.attention`, `.error` or `.progress`. Attach its `.layer(Placement::Bottom, w, cx, access)` at the root. |
-| Confirmation | `Dialog::<Action>::default()` | Call `.open(Question::new(title, detail, verb), action, w, cx)`. Render `.layer` last. Forward active keys to `.key`, execute a returned action only through `.answer`. |
+| Confirmation | `Dialog::<Action>::default()` | Call `.open(Question::new(title, detail, verb), action, w, cx)`. Optionally set `.cancel_label("取消")` on the question to localize the dismissal button and accessible name. Render `.layer` last. Forward active keys to `.key`, execute a returned action only through `.answer`. |
 | Content above a scene | `surfaces::{Scene, panel, lens}` | A scene fills the parent. Add the lens as the first child of a relative box, then put crisp foreground elements on it. |
 
 An application can import these names together.

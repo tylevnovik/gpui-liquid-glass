@@ -9,6 +9,7 @@ pub struct Question {
     title: &'static str,
     detail: String,
     verb: &'static str,
+    cancel: &'static str,
     destructive: bool,
 }
 
@@ -18,11 +19,18 @@ impl Question {
             title,
             detail: detail.into(),
             verb,
+            cancel: "Cancel",
             destructive: false,
         }
     }
     pub fn destructive(mut self) -> Self {
         self.destructive = true;
+        self
+    }
+
+    /// Set the dismissal button text and its accessible name. Defaults to `"Cancel"`.
+    pub fn cancel_label(mut self, label: &'static str) -> Self {
+        self.cancel = label;
         self
     }
 }
@@ -167,7 +175,7 @@ impl<T> Dialog<T> {
         let actions = actions
             .gap(px(9.))
             .w_full()
-            .child(button(false, "Cancel"))
+            .child(button(false, question.cancel))
             .child(button(true, question.verb));
         let sheet = col()
             .id("question")
@@ -219,5 +227,19 @@ impl<T> Dialog<T> {
                 .on_scroll(|_, _, cx| cx.stop_propagation())
                 .child(sheet),
         )
+    }
+}
+#[cfg(test)]
+mod tests {
+    use super::Question;
+
+    #[test]
+    fn dismissal_copy_is_local_to_the_question() {
+        let base = Question::new("删除项目？", "此操作无法撤销。", "删除");
+        let translated = base.clone().cancel_label("取消").destructive();
+        assert_eq!(base.cancel, "Cancel");
+        assert_eq!(translated.cancel, "取消");
+        assert!(translated.destructive);
+        assert_eq!(base.verb, translated.verb);
     }
 }
