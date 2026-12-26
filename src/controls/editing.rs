@@ -120,8 +120,37 @@ struct Position {
 enum Drag {
     Tap,
     Swipe(f32),
-    Move(f32),
+    Move(Reorder),
     Cancel,
+}
+
+#[derive(Clone, Copy, Debug)]
+struct Reorder {
+    // A keyboard edit may have changed the model index before the row has
+    // reached its new slot. Capture the position under the pointer.
+    grabbed: f32,
+    pitch: f32,
+    top: f32,
+    destination: Option<usize>,
+}
+impl Reorder {
+    fn new(grabbed: f32, pitch: f32) -> Self {
+        Self {
+            grabbed,
+            pitch,
+            top: grabbed,
+            destination: None,
+        }
+    }
+    fn track(mut self, dy: f32, count: usize) -> Self {
+        let end = count.saturating_sub(1);
+        self.top = (self.grabbed + dy).clamp(0., end as f32 * self.pitch);
+        // Merely stopping the animation, or returning to the point of
+        // contact, must never undo the preceding keyboard/pointer edit.
+        self.destination = (dy.abs() >= 5. && count > 1)
+            .then(|| ((self.top / self.pitch).round() as usize).min(end));
+        self
+    }
 }
 struct Contact {
     key: SharedString,
@@ -137,10 +166,7 @@ impl Contact {
         let dx = f32::from(delta.x);
         let dy = f32::from(delta.y);
         self.kind = match self.kind {
-            Drag::Move(_) => Drag::Move(
-                (self.index as f32 * HEIGHT + dy)
-                    .clamp(0., count.saturating_sub(1) as f32 * HEIGHT),
-            ),
+            Drag::Move(grip) => Drag::Move(grip.track(dy, count)),
             Drag::Cancel => Drag::Cancel,
             Drag::Tap if dx.abs().max(dy.abs()) < 5. => Drag::Tap,
             Drag::Tap if dy.abs() > dx.abs() || self.limit <= 0. => Drag::Cancel,
@@ -148,8 +174,8 @@ impl Contact {
         };
     }
     fn dest(&self) -> Option<usize> {
-        if let Drag::Move(y) = self.kind {
-            Some((y / HEIGHT).round() as usize)
+        if let Drag::Move(grip) = self.kind {
+            grip.destination
         } else {
             None
         }
@@ -183,17 +209,22 @@ impl Editing {
         index: usize,
         at: Point<Pixels>,
         buttons: usize,
-        reorder: bool,
+        handle: Option<Reorder>,
         cx: &mut Context<Self>,
     ) {
+        // During a reversal two animated rows can overlap. The first
+        // (frontmost) pointer listener owns the press until release.
+        if self.contact.is_some() {
+            return;
+        }
         let limit = buttons as f32 * BUTTON;
         let start = if self.open.as_ref() == Some(&key) {
             limit
         } else {
             0.
         };
-        let moving = reorder && start == 0. && self.bounds.right() - at.x < px(HANDLE);
-        if moving || start == 0. {
+        let moving = handle.filter(|_| start == 0. && self.bounds.right() - at.x <= px(HANDLE));
+        if start == 0. {
             self.open = None;
         }
         self.contact = Some(Contact {
@@ -202,11 +233,7 @@ impl Editing {
             origin: at,
             start,
             limit,
-            kind: if moving {
-                Drag::Move(index as f32 * HEIGHT)
-            } else {
-                Drag::Tap
-            },
+            kind: moving.map_or(Drag::Tap, Drag::Move),
         });
         cx.notify()
     }
@@ -257,6 +284,9 @@ impl<A: Clone + 'static> RenderOnce for EditableList<A> {
         } = self;
         let p = Palette::get(cx);
         let n = rows.len();
+        // Use the same device-snapped pitch for the list, cells, spring
+        // targets and hit testing. At 150%, 59 logical px occupy 88 device pixels.
+        let pitch = f32::from(w.pixel_snap(px(HEIGHT)));
         let state = w.use_keyed_state(id, cx, |w, cx: &mut Context<Editing>| {
             cx.observe_window_activation(w, |s, w, cx| {
                 if !w.is_window_active() {
@@ -269,7 +299,7 @@ impl<A: Clone + 'static> RenderOnce for EditableList<A> {
         let radius = p.radius(9., crate::surfaces::metrics::LIST_RADIUS);
         let mut body = col()
             .w_full()
-            .h(px(n as f32 * HEIGHT))
+            .h(px(n as f32 * pitch))
             .relative()
             .rounded(radius)
             .overflow_hidden()
@@ -321,6 +351,7 @@ impl<A: Clone + 'static> RenderOnce for EditableList<A> {
         let mut floating = None;
         let mut buttons = Vec::with_capacity(n);
         state.update(cx, |s, cx| {
+            let count_changed = s.positions.len() != n;
             s.positions.retain(|k, _| rows.iter().any(|r| &r.key == k));
             if s.open
                 .as_ref()
@@ -329,7 +360,8 @@ impl<A: Clone + 'static> RenderOnce for EditableList<A> {
                 s.open = None
             }
             if s.contact.as_ref().is_some_and(|c| {
-                rows.get(c.index).is_none_or(|r| r.key != c.key) || (!reorder && c.dest().is_some())
+                rows.get(c.index).is_none_or(|r| r.key != c.key)
+                    || matches!(c.kind, Drag::Move(g) if !reorder || count_changed || g.pitch != pitch)
             }) {
                 s.contact = None;
             }
@@ -352,14 +384,15 @@ impl<A: Clone + 'static> RenderOnce for EditableList<A> {
                 let next = current
                     .and_then(|c| c.dest().map(|to| slot(i, c.index, to)))
                     .unwrap_or(i);
-                let bottom = n.saturating_sub(1) as f32 * HEIGHT;
-                let y = if let Some(Drag::Move(y)) = drag {
-                    pos.top.snap(y);
-                    y
+                let bottom = n.saturating_sub(1) as f32 * pitch;
+                let y = if let Some(Drag::Move(grip)) = drag {
+                    pos.top.snap(grip.top);
+                    grip.top
                 } else {
-                    pos.top.width(next as f32 * HEIGHT, w, cx)
+                    pos.top.width(next as f32 * pitch, w, cx)
                 }
                 .clamp(0., bottom);
+                let handle = enabled.then(|| Reorder::new(w.pixel_snap(px(y)).into(), pitch));
                 let shift = if let Some(Drag::Swipe(x)) = drag {
                     pos.reveal.snap(x);
                     x
@@ -380,7 +413,7 @@ impl<A: Clone + 'static> RenderOnce for EditableList<A> {
                     .left_0()
                     .right_0()
                     .top(px(y))
-                    .h(px(HEIGHT))
+                    .h(px(pitch))
                     .when(y > 0.5 && !moving, |d| {
                         d.child(
                             div()
@@ -568,7 +601,7 @@ impl<A: Clone + 'static> RenderOnce for EditableList<A> {
                     .on_mouse_down(
                         MouseButton::Left,
                         w.listener_for(&state, move |s, e: &MouseDownEvent, _, cx| {
-                            s.start(drag_key.clone(), i, e.position, count, enabled, cx);
+                            s.start(drag_key.clone(), i, e.position, count, handle, cx);
                         }),
                     )
                     .on_click(move |e, w, cx| {
@@ -616,7 +649,6 @@ impl<A: Clone + 'static> RenderOnce for EditableList<A> {
             }
         });
         let measure = state.clone();
-        let active = state.read(cx).contact.is_some();
         let commit = on_edit;
         body = body.children(buttons).children(floating);
         let list = body
@@ -656,7 +688,7 @@ impl<A: Clone + 'static> RenderOnce for EditableList<A> {
             )
             .on_mouse_exit(w.listener_for(&state, |s, _, _, cx| s.stop(false, cx)))
             .on_key_down(w.listener_for(&state, move |s, e: &KeyDownEvent, w, cx| {
-                if e.keystroke.key == "escape" && (active || s.open.is_some()) {
+                if e.keystroke.key == "escape" && (s.contact.is_some() || s.open.is_some()) {
                     s.stop(true, cx);
                     w.prevent_default();
                     cx.stop_propagation()
@@ -674,7 +706,75 @@ impl<A: Clone + 'static> RenderOnce for EditableList<A> {
 
 #[cfg(test)]
 mod tests {
-    use super::slot;
+    use super::{Contact, Drag, HEIGHT, Reorder, slot};
+    use gpui_kit::{point, px};
+
+    #[test]
+    fn pressing_a_moving_row_never_commits_its_previous_slot() {
+        // The model has moved row 2 up to slot 1. Its center is still
+        // visually much closer to slot 2 at the time of contact.
+        let top = HEIGHT * 1.9;
+        let grip = Reorder::new(top, HEIGHT);
+        assert_eq!(grip.top, top);
+        assert_eq!(grip.destination, None);
+        for dy in [0., -1., 1., 4.9] {
+            let held = grip.track(dy, 4);
+            assert_eq!(held.top, top + dy);
+            assert_eq!(held.destination, None);
+        }
+        let moved = grip.track(HEIGHT, 4);
+        assert_eq!(moved.destination, Some(3));
+        assert_eq!(moved.track(0., 4).destination, None);
+        assert_eq!(moved.track(-HEIGHT, 4).destination, Some(1));
+    }
+
+    #[test]
+    fn reorder_uses_the_same_fractional_pitch_for_preview_and_drop() {
+        let pitch = 88. / 1.5;
+        let mut drag = Contact {
+            key: "moving".into(),
+            index: 1,
+            origin: point(px(12.), px(314.)),
+            start: 0.,
+            limit: 120.,
+            kind: Drag::Move(Reorder::new(1.9 * pitch, pitch)),
+        };
+        for (delta, expected) in [
+            (0., None),
+            (pitch, Some(3)),
+            (-2. * pitch, Some(0)),
+            (0., None),
+        ] {
+            drag.track(point(px(12.), px(314. + delta)), 4);
+            assert_eq!(drag.dest(), expected);
+        }
+        // A tall list must not drift back toward the nominal 59 px pitch.
+        let far = Reorder::new(0., pitch).track(240. * pitch, 300);
+        assert_eq!(far.destination, Some(240));
+        assert_eq!(far.track(240. * pitch, 2).destination, Some(1));
+        assert_eq!(far.track(240. * pitch, 1).destination, None);
+    }
+
+    #[test]
+    fn vertical_motion_outside_the_handle_does_not_swipe_or_move() {
+        let mut c = Contact {
+            key: "normal".into(),
+            index: 1,
+            origin: point(px(110.), px(40.)),
+            start: 0.,
+            limit: 120.,
+            kind: Drag::Tap,
+        };
+        c.track(point(px(108.), px(72.)), 4);
+        c.track(point(px(30.), px(72.)), 4);
+        assert!(matches!(c.kind, Drag::Cancel));
+        assert_eq!(c.dest(), None);
+        c.kind = Drag::Tap;
+        c.track(point(px(30.), px(42.)), 4);
+        assert!(matches!(c.kind, Drag::Swipe(x) if x == 80.));
+        assert_eq!(c.dest(), None);
+    }
+
     #[test]
     fn reorder_preserves_all_rows() {
         for n in 1..9 {

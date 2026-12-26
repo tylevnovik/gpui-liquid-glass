@@ -91,6 +91,26 @@ impl Driver<'_> {
         self.hit("albums", 2)?;
         self.key("ctrl-up")?;
         ensure!(self.gallery().inbox.albums == [1, 0, 2, 3]);
+        // Catch the row before the keyboard reorder has settled. A held
+        // row is painted last, so its capture moves from slot 1 to slot 3.
+        let grabbed = self.rect("albums", 1)?;
+        let at = point(grabbed.right() - px(24.), grabbed.center().y);
+        self.dispatch(Pointer::Down, at);
+        self.draw(0.016);
+        ensure!(
+            self.rect("albums", 3)?.top() == grabbed.top(),
+            "Regrabbing an animated row moved it under the pointer"
+        );
+        self.dispatch(Pointer::Up, at);
+        self.settle();
+        ensure!(
+            self.gallery().inbox.albums == [1, 0, 2, 3],
+            "An unmoved grip reversed the keyboard reorder"
+        );
+        for i in 1..4 {
+            let gap = self.rect("albums", i)?.top() - self.rect("albums", i - 1)?.bottom();
+            ensure!(gap.abs() < px(0.01), "The settled album rows do not meet");
+        }
         self.hit("albums", 1)?;
         self.key("left")?;
         self.settle();
