@@ -182,6 +182,17 @@ impl Driver<'_> {
     pub(super) fn check_geometry(&mut self, demo: Demo, compact: bool) -> Result<()> {
         let size = if compact { "compact" } else { "wide" };
         match demo {
+            Demo::Histogram => {
+                let first = self.rect("walk-time", 0)?;
+                let last = self.rect("walk-time", 5)?;
+                ensure!(
+                    first.size.width >= px(32.)
+                        && self.aligned(first.bottom(), last.bottom())
+                        && self.aligned(first.size.width, last.size.width)
+                        && last.right() <= self.w.viewport_size().width,
+                    "Histogram bins clipped or misaligned in {size} layout"
+                );
+            }
             Demo::Picker if compact => {
                 self.open_panel("latency-help")?;
                 self.save("compact-popover")?;

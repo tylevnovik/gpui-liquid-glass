@@ -137,6 +137,21 @@ Use an invariant ID. Give each option a primary label and an optional short hint
 
 ![A single anchored surface with descriptions beside preset names](media/menu.png)
 
+## Show counts by interval
+
+[Histogram](../playground/gallery/community.rs) keeps intervals in the supplied order. Use a unique key, a short caption, an optional count, an RGB color and a typed action for each `HistogramBin`. The host chooses interval boundaries. The highest observed count sets the scale. A zero remains actionable. A missing observation displays a dash and skips keyboard focus.
+
+```rust
+let bins = buckets.iter().map(|b| {
+    HistogramBin::new(b.key, b.label, b.count, p.card[0], b.start)
+        .description(b.accessible_label.clone())
+        .selected(self.start == Some(b.start))
+});
+histogram("duration", p, bins, cx.listener(Self::select_start))
+```
+
+Allow 153 logical pixels vertically and enough width for the captions. Use `description` for localized units, interval boundaries and unavailable values. Tab to an observed bin and press Enter to select its action. Releasing outside cancels a pointer gesture. Reset and changes of dataset belong to the host.
+
 ## Show ranked counts
 
 Use [the ranked bars example](../examples/ranked_bars.rs) for short, interactive summaries. `components::ranked_bars` takes an ID, a palette, an RGB color, a sequence of `RankedItem::new(key, label, count, action)` and a typed callback. Pass stable string keys unique within the list. The application decides the order. The largest count sets the scale, ties have equal length and a zero has an empty track. Counts remain visible when long labels truncate. Hover for the full caption or use Tab and Enter to activate a row.

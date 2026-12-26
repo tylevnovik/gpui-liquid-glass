@@ -1,6 +1,6 @@
-//! The two contributed controls run here with the same host as the rest of the gallery.
+//! The contributed controls run here with the same host as the rest of the gallery.
 use super::*;
-use glass::{DropContent, RankedItem, drop_zone, ranked_bars};
+use glass::{DropContent, HistogramBin, RankedItem, drop_zone, histogram, ranked_bars};
 
 const SITES: [(&str, u64); 5] = [
     ("Tidal flats", 1_340),
@@ -59,6 +59,64 @@ impl Gallery {
                     .child(gap())
                     .child(sort),
             )
+            .child(chart)
+            .child(form.callout(selected, p.card[0]))
+    }
+
+    pub(super) fn distribution(&self, p: Palette, cx: &Context<Self>) -> Div {
+        let form = Form::new(p);
+        let periods = Tabs::labels(
+            "walk-period",
+            p,
+            [
+                ("Morning", !self.afternoon, false),
+                ("Afternoon", self.afternoon, true),
+            ],
+            false,
+            cx.listener(|s, &afternoon, _, cx| {
+                s.afternoon = afternoon;
+                s.walk = None;
+                cx.notify();
+            }),
+        );
+        let values = if self.afternoon {
+            [Some(3), Some(7), Some(5), Some(8), Some(1), Some(0)]
+        } else {
+            [Some(4), Some(9), Some(0), None, Some(3), Some(1)]
+        };
+        let bins = values.into_iter().enumerate().map(|(i, count)| {
+            let start = i * 10;
+            let interval = format!("{start}–{}", start + 9);
+            let description = match count {
+                Some(n) => format!("{interval} minutes · {n} walks"),
+                None => format!("{interval} minutes · data unavailable"),
+            };
+            HistogramBin::new(interval.clone(), interval, count, p.card[0], start)
+                .description(description)
+                .selected(self.walk == Some(start))
+        });
+        let chart = histogram(
+            "walk-time",
+            p,
+            bins,
+            cx.listener(|s, &start, _, cx| {
+                s.walk = Some(start);
+                cx.notify();
+            }),
+        );
+        let selected = self.walk.map_or_else(
+            || "Select a time interval. A dash marks an unavailable count.".to_owned(),
+            |start| {
+                format!(
+                    "{start}–{} minutes · {} walks",
+                    start + 9,
+                    values[start / 10].unwrap_or(0)
+                )
+            },
+        );
+        form.card()
+            .gap(px(14.))
+            .child(form.section("Walking time").child(gap()).child(periods))
             .child(chart)
             .child(form.callout(selected, p.card[0]))
     }

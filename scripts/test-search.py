@@ -34,6 +34,7 @@ class ComponentSearch(unittest.TestCase):
 
     def test_first_result(self):
         for term, want in {
+            "直方图": "Histogram", "HistogramBin": "Histogram",
             "DATA TABLE": "Data table", "能排序的表格": "Data table",
             "table sort": "Data table", "分页": "Pagination", "列表详情": "Split view",
             "确认框": "Alerts & notices", "搜索建议": "Autocomplete",

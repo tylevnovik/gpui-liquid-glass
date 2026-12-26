@@ -76,6 +76,7 @@ catalog! {
     Viewer, "Large content", Accessibility, "Accessibility", "large content viewer interaction preview hold icons uilargecontentviewerinteraction uilargecontentvieweritem 大字预览 放大 长按", "Hold a symbol until its name appears, then slide and release. Move off the bar to cancel. Hold F1 to preview the focused item.";
     Ranking, "Ranked bars", ChartBar, "Community", "rank counts drill down comparison ranked_bars rankeditem 排名 排行榜 条形图 排名图", "Change the sort direction. Select a habitat to see its count, including empty groups.";
     Drop, "Drop zone", Import, "Community", "clipboard paste files images icon tabs drag uidropinteraction uidraginteraction uipasteconfiguration drop_zone dropcontent 拖放 拖入 文件拖拽 放置区", "Drop files or paste an image. This demo counts items without opening them or storing names.";
+    Histogram, "Histogram", ChartBar, "Community", "histogrambin count bins interval distribution missing values drill down 直方图 频数分布 区间分布 分段统计", "Select a time interval, including the zero count. Switch periods to see how missing observations differ from empty intervals.";
 }
 
 impl Demo {
@@ -221,6 +222,11 @@ form.fields(width, 230., 2)
     RankedItem::new(r.key, r.name, r.count, r.id));
 ranked_bars("counts", p, p.card[0], items,
     cx.listener(Self::select_habitat))"#
+                .into(),
+            Self::Histogram => r#"let bins = ranges.iter().map(|b|
+    HistogramBin::new(b.key, b.label, b.count, p.card[0], b.start)
+        .selected(self.start == Some(b.start)));
+histogram("minutes", p, bins, cx.listener(Self::select_start))"#
                 .into(),
             Self::Drop => r#"drop_zone("receive", "Drop files", p,
     cx.listener(Self::receive))
@@ -619,6 +625,10 @@ impl Gallery {
                 self.data.empty = 0;
                 self.data.restored = false;
             }
+            Demo::Histogram => {
+                self.walk = None;
+                self.afternoon = false;
+            }
             Demo::Ranking => {
                 self.rank = None;
                 self.ascending = false;
@@ -911,6 +921,8 @@ mod tests {
             ("P99", Picker),
             ("百分位", Picker),
             ("RankedBars", Ranking),
+            ("直方图", Histogram),
+            ("HistogramBin", Histogram),
             ("表格", Table),
             ("关系图", Graph),
             ("分页", Pagination),

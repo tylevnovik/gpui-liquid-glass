@@ -22,6 +22,50 @@ impl Driver<'_> {
         }
         Ok(rgb)
     }
+    fn check_histogram(&mut self) -> Result<()> {
+        let start = self.at("walk-time", 1)?;
+        let outside = self.at("walk-time", 4)?;
+        for (event, position) in [
+            (Pointer::Move, start),
+            (Pointer::Down, start),
+            (Pointer::Drag, outside),
+            (Pointer::Up, outside),
+        ] {
+            self.dispatch(event, position);
+            self.draw(0.02);
+        }
+        self.settle();
+        ensure!(self.gallery().walk.is_none(), "Drag out committed a bin");
+        self.hit("walk-time", 2)?;
+        ensure!(
+            self.gallery().walk == Some(20),
+            "Zero count did not select its payload"
+        );
+        self.key("tab")?;
+        self.key("enter")?;
+        self.settle();
+        ensure!(
+            self.gallery().walk == Some(40),
+            "Keyboard did not skip missing data"
+        );
+        self.hit("walk-time", 3)?;
+        ensure!(
+            self.gallery().walk == Some(40),
+            "Missing data changed the selection"
+        );
+        self.save("example-histogram")?;
+        self.hit("walk-period", 1)?;
+        ensure!(self.gallery().afternoon && self.gallery().walk.is_none());
+        self.hit("walk-time", 3)?;
+        ensure!(
+            self.gallery().walk == Some(30),
+            "New data did not enable bin"
+        );
+        self.hit("reset-example", 0)?;
+        ensure!(!self.gallery().afternoon && self.gallery().walk.is_none());
+        Ok(())
+    }
+
     pub(super) fn exercise_page(&mut self, page: Demo) -> Result<bool> {
         match page {
             // These pages share the original cross-page workflow in interact().
@@ -39,6 +83,7 @@ impl Driver<'_> {
             | Demo::Shell
             | Demo::Ranking
             | Demo::Drop => return Ok(false),
+            Demo::Histogram => self.check_histogram()?,
             Demo::Buttons => self.check_buttons()?,
             Demo::Stepper => self.check_stepper()?,
             Demo::Progress => self.check_progress()?,

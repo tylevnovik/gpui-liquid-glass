@@ -128,6 +128,7 @@ This is a Windows implementation in Rust and GPUI. The index follows Apple's [UI
 | --- | --- | --- | --- |
 | [Ranked bars](../playground/gallery/community.rs) | Ranked counts | `ranked_bars` · `RankedItem` | Reverse the sort order. Inspect empty groups and a truncated name. |
 | [Drop zone](../playground/gallery/community.rs) | UIDropInteraction | `drop_zone` · `DropContent` | Use file or image input, or drag a file into the target. The example counts the items. |
+| [Histogram](../playground/gallery/community.rs) | Interval counts | `histogram` · `HistogramBin` | Select a zero count, tab past a missing bin and switch observation periods. |
 
 ## What is native to this platform
 

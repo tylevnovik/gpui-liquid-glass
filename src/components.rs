@@ -1,3 +1,4 @@
+mod histogram;
 pub mod light;
 pub mod menu;
 pub mod picker;
@@ -9,6 +10,7 @@ use gpui_kit::{
     prelude::*,
     *,
 };
+pub use histogram::{HistogramBin, histogram};
 pub use ranking::{RankedItem, ranked_bars};
 
 #[cfg(windows)]

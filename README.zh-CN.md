@@ -2,7 +2,7 @@
 
 用 Rust 和 GPUI 为 Windows 原生应用实现的一套液态玻璃设计系统。灵感来自 Apple Liquid Glass，光学模型、控件和弹簧参数由本项目独立实现。
 
-[English](README.md) · [Windows x64 便携包 · v0.3.2](https://github.com/tylevnovik/gpui-liquid-glass/releases/download/v0.3.2/gpui-liquid-glass-v0.3.2-windows-x86_64.zip) · [59 页交互示例](docs/uikit.md) · [Agent 开发指南](docs/agent.zh-CN.md) · [性能实测](docs/performance.md)
+[English](README.md) · [Windows x64 便携包 · v0.3.2](https://github.com/tylevnovik/gpui-liquid-glass/releases/download/v0.3.2/gpui-liquid-glass-v0.3.2-windows-x86_64.zip) · [60 页交互示例](docs/uikit.md) · [Agent 开发指南](docs/agent.zh-CN.md) · [性能实测](docs/performance.md)
 
 <a href="https://github.com/tylevnovik/gpui-liquid-glass/releases/download/v0.3.0/GPUI-Liquid-Glass-ZH-1080p60.mp4">
   <picture>
@@ -29,7 +29,7 @@
 
 默认跟随 Windows 动画与透明度设置。若松手时直接归位，在右侧打开 **Animate** 体验回弹。高对比度或系统关闭透明效果时会使用实色控件。进入 **Controls** 可以试用四种预设、切换外观，也可以暂存本次会话的参数。
 
-## 在 Components 里试用 59 页交互示例
+## 在 Components 里试用 60 页交互示例
 
 [观看 30 秒原生演示](docs/media/playground.mp4) · [镜片动图](docs/media/lens.webp) · [查看静态画面](docs/media/playground.png) · [了解录制方式](docs/verification.md#reproduce-the-readme-film)
 

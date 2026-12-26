@@ -143,6 +143,8 @@ pub(super) struct Gallery {
     pad: keypad::Typing,
     rank: Option<usize>,
     ascending: bool,
+    walk: Option<usize>,
+    afternoon: bool,
     drop_tab: usize,
     dropped: Option<String>,
 }
@@ -268,6 +270,8 @@ impl Gallery {
             pad: keypad::Typing::new(w, cx),
             rank: None,
             ascending: false,
+            walk: None,
+            afternoon: false,
             drop_tab: 0,
             dropped: None,
         }
@@ -397,6 +401,7 @@ impl Gallery {
             Demo::Menu => self.menu(p, cx),
             Demo::Empty => self.empty(p, cx),
             Demo::Ranking => self.ranking(p, cx),
+            Demo::Histogram => self.distribution(p, cx),
             Demo::Drop => self.drop_sample(p, cx),
             Demo::Buttons => self.buttons(p, cx),
             Demo::Stepper => self.steps(p, cx),

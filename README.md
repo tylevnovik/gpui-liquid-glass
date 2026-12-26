@@ -2,7 +2,7 @@
 
 **An Apple Liquid Glass–inspired design system for native Windows applications, built with Rust and GPUI.**
 
-[简体中文](README.zh-CN.md) · [Windows x64 · v0.3.2](https://github.com/tylevnovik/gpui-liquid-glass/releases/download/v0.3.2/gpui-liquid-glass-v0.3.2-windows-x86_64.zip) · [Run the Playground](#run-the-playground) · [Build an app](docs/integration.md) · [59 interactive examples](docs/uikit.md) · [Agent guide](docs/agent.md) · [Frame costs](docs/performance.md)
+[简体中文](README.zh-CN.md) · [Windows x64 · v0.3.2](https://github.com/tylevnovik/gpui-liquid-glass/releases/download/v0.3.2/gpui-liquid-glass-v0.3.2-windows-x86_64.zip) · [Run the Playground](#run-the-playground) · [Build an app](docs/integration.md) · [60 interactive examples](docs/uikit.md) · [Agent guide](docs/agent.md) · [Frame costs](docs/performance.md)
 
 <a href="https://github.com/tylevnovik/gpui-liquid-glass/releases/download/v0.3.0/GPUI-Liquid-Glass-EN-1080p60.mp4">
   <picture>
@@ -32,7 +32,7 @@ cargo run --locked --release
 - **Lens** lets you drag a circle, tile or capsule over four backgrounds. Press and reverse direction to see the surface deform. Release to let it settle.
 - **Inspector** changes refraction, blur radius, highlights, dispersion, stiffness and damping in real time. **Copy Rust** exports the six values as an application-ready `Tuning` expression.
 - **Controls** lets you try the anchored picker, compare four presets, save a new one for the session, change appearance and switch to solid surfaces.
-- **Components** has [59 interactive pages](docs/uikit.md). Press **Ctrl+F** to search by name, UIKit class or topic. Press Enter to open a match. Each page has a reset button and **Copy Rust** for a short usage example.
+- **Components** has [60 interactive pages](docs/uikit.md). Press **Ctrl+F** to search by name, UIKit class or topic. Press Enter to open a match. Each page has a reset button and **Copy Rust** for a short usage example.
 
 ### Try the controls
 
