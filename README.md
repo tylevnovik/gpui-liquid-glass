@@ -1,15 +1,17 @@
-# GPUI Liquid Glass
+# <img src="assets/gpui-liquid-glass.svg" width="34" height="34" alt=""> GPUI Liquid Glass
 
 **An Apple Liquid Glass–inspired design system for native Windows applications, built with Rust and GPUI.**
 
 [简体中文](README.zh-CN.md) · [Windows x64 · v0.3.0](https://github.com/tylevnovik/gpui-liquid-glass/releases/download/v0.3.0/gpui-liquid-glass-v0.3.0-windows-x86_64.zip) · [Run the Playground](#run-the-playground) · [Build an app](docs/integration.md) · [59 interactive examples](docs/uikit.md) · [Agent guide](docs/agent.md) · [Frame costs](docs/performance.md)
 
-<picture>
-  <source media="(prefers-reduced-motion: reduce)" srcset="docs/media/playground.png">
-  <img alt="A glass lens magnifies the live type underneath it and rebounds after release. The inspector exposes six optical and spring controls." src="docs/media/lens.webp" width="100%">
-</picture>
+<a href="https://github.com/tylevnovik/gpui-liquid-glass/releases/download/v0.3.0/GPUI-Liquid-Glass-EN-1080p60.mp4">
+  <picture>
+    <source media="(prefers-reduced-motion: no-preference)" srcset="docs/media/film-en.webp">
+    <img alt="Download Light you can feel. Two glass rings introduce a refracting lens, merging buttons and a floating tab bar." src="docs/media/film-en-still.webp" width="100%">
+  </picture>
+</a>
 
-[Watch the 30-second demo](docs/media/playground.mp4) · [Still image](docs/media/playground.png) · [How it was recorded](docs/verification.md#reproduce-the-readme-film)
+**Light you can feel.** Download the 48-second film with sound in [1080p](https://github.com/tylevnovik/gpui-liquid-glass/releases/download/v0.3.0/GPUI-Liquid-Glass-EN-1080p60.mp4) or [4K](https://github.com/tylevnovik/gpui-liquid-glass/releases/download/v0.3.0/GPUI-Liquid-Glass-EN-4K60.mp4) · [20-second vertical cut](https://github.com/tylevnovik/gpui-liquid-glass/releases/download/v0.3.0/GPUI-Liquid-Glass-EN-9x16.mp4) · [Brand assets](https://github.com/tylevnovik/gpui-liquid-glass/releases/download/v0.3.0/GPUI-Liquid-Glass-Brand.zip) · [Full media kit](https://github.com/tylevnovik/gpui-liquid-glass/releases/download/v0.3.0/GPUI-Liquid-Glass-Film.zip)
 
 Drag the lens across a letter. Switch to the grid, turn refraction down to zero, then bring it back. The same-window Direct3D 11 renderer samples the pixels that have already been drawn. The type under the lens bends. Labels painted above it stay sharp.
 
@@ -33,6 +35,8 @@ cargo run --locked --release
 - **Components** has [59 interactive pages](docs/uikit.md). Press **Ctrl+F** to search by name, UIKit class or topic. Press Enter to open a match. Each page has a reset button and **Copy Rust** for a short usage example.
 
 ### Try the controls
+
+[30-second native demo](docs/media/playground.mp4) · [Lens animation](docs/media/lens.webp) · [Still image](docs/media/playground.png) · [How it was recorded](docs/verification.md#reproduce-the-readme-film)
 
 ![A movable glass inspector changes a landscape’s rating without covering the scene selector](docs/media/inspector.png)
 

@@ -118,6 +118,8 @@ The full run wrote 208 PNGs and the solid gallery wrote 192 at each scale on one
 
 ## Reproduce the README film
 
+These commands reproduce the two silent Playground demos linked in the README. The [48-second launch film](https://github.com/tylevnovik/gpui-liquid-glass/releases/tag/v0.3.0) combines native captures with 3D animation, camera moves, retimed interactions and an original score. Its 60 fps playback rate describes the video. See [frame costs](performance.md) for renderer measurements.
+
 Install an FFmpeg build containing libx264 and libwebp_anim. Use a fresh directory with space for the intermediate PNGs. The command retains the frames for inspection.
 
 ```powershell

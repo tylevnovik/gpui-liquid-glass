@@ -4,6 +4,8 @@
     windows_subsystem = "windows"
 )]
 
+use std::sync::Arc;
+
 use gpui_liquid_glass::{
     self as glass, Dialog, Motion, Notice, Palette, Placement, Settings, Tabs, Tuning, appearance,
     components::{bold, col, gap, icon, light::Light, row, rule, text},
@@ -37,6 +39,7 @@ enum Page {
 }
 
 struct Playground {
+    mark: Arc<RenderImage>,
     page: Page,
     gallery: Entity<gallery::Gallery>,
     stage: stage::Stage,
@@ -58,7 +61,16 @@ impl Playground {
             }
         })
         .detach();
+        // Rasterize the vector once at up to 3x the header size. The default
+        // image decoder would allocate a 2048-square texture for this SVG.
+        let renderer = cx.svg_renderer();
+        let side = DevicePixels(64);
+        let mark = renderer
+            .parse_svg(include_bytes!("../assets/gpui-liquid-glass.svg"))
+            .and_then(|svg| renderer.render_parsed(&svg, SvgSize::Size(size(side, side))))
+            .expect("valid embedded Playground mark");
         Self {
+            mark,
             page: Page::Lens,
             gallery: cx.new(|cx| gallery::Gallery::new(w, cx)),
             stage: stage::Stage::new(cx),
@@ -110,7 +122,7 @@ impl Playground {
         let brand = toolbar(p)
             .px(px(14.))
             .gap(px(9.))
-            .child(icon(Icon::Blend, 21., p.blue))
+            .child(img(self.mark.clone()).size(px(21.)).flex_none())
             .child(bold(TITLE, 15., p.ink));
         let controls = row().h_full().flex_1().justify_end();
         #[cfg(windows)]

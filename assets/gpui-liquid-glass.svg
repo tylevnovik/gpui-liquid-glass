@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="sky" x1="-105" y1="-250" x2="441" y2="208" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#48E9FF"/>
+      <stop offset="0.27" stop-color="#20ADFF"/>
+      <stop offset="0.51" stop-color="#175BFF"/>
+      <stop offset="0.775" stop-color="#3927EE"/>
+      <stop offset="1" stop-color="#7653FF"/>
+    </linearGradient>
+    <linearGradient id="water" x1="-470" y1="236" x2="-146" y2="-291" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#1152EB"/>
+      <stop offset="0.38" stop-color="#0085FF"/>
+      <stop offset="0.73" stop-color="#05CCF9"/>
+      <stop offset="1" stop-color="#47E9FF"/>
+    </linearGradient>
+    <linearGradient id="lens" x1="-96" y1="-152" x2="85" y2="170" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#B2F9FF"/>
+      <stop offset="0.46" stop-color="#61CAFF"/>
+      <stop offset="1" stop-color="#9882FF"/>
+    </linearGradient>
+  </defs>
+  <g transform="translate(512 512) rotate(-41)">
+    <path fill="url(#sky)" d="M538 0A338 338 0 0 1 -138 0A338 338 0 0 1 538 0ZM410 0A210 210 0 0 0 -10 0A210 210 0 0 0 410 0Z"/>
+    <path fill="url(#water)" d="M138 0A338 338 0 0 1 -538 0A338 338 0 0 1 138 0ZM10 0A210 210 0 0 0 -410 0A210 210 0 0 0 10 0Z"/>
+    <path fill="url(#sky)" d="M538 0A338 338 0 0 1 -138 0L-10 0A210 210 0 0 0 410 0Z"/>
+    <path fill="url(#lens)" d="M0 -272.478A385.013 385.013 0 0 1 0 272.478A385.013 385.013 0 0 1 0 -272.478Z"/>
+  </g>
+</svg>

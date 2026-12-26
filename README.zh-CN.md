@@ -1,15 +1,17 @@
-# GPUI Liquid Glass
+# <img src="assets/gpui-liquid-glass.svg" width="34" height="34" alt=""> GPUI Liquid Glass
 
 用 Rust 和 GPUI 为 Windows 原生应用实现的一套液态玻璃设计系统。灵感来自 Apple Liquid Glass，光学模型、控件和弹簧参数由本项目独立实现。
 
 [English](README.md) · [Windows x64 便携包 · v0.3.0](https://github.com/tylevnovik/gpui-liquid-glass/releases/download/v0.3.0/gpui-liquid-glass-v0.3.0-windows-x86_64.zip) · [59 页交互示例](docs/uikit.md) · [Agent 开发指南](docs/agent.zh-CN.md) · [性能实测](docs/performance.md)
 
-<picture>
-  <source media="(prefers-reduced-motion: reduce)" srcset="docs/media/playground.png">
-  <img alt="拖动玻璃镜片时，下面的文字产生折射，松手后镜片形变并弹回原位" src="docs/media/lens.webp" width="100%">
-</picture>
+<a href="https://github.com/tylevnovik/gpui-liquid-glass/releases/download/v0.3.0/GPUI-Liquid-Glass-ZH-1080p60.mp4">
+  <picture>
+    <source media="(prefers-reduced-motion: no-preference)" srcset="docs/media/film-zh.webp">
+    <img alt="下载《光，也有手感》。玻璃双环之后依次展示镜片折射、按钮融合和悬浮导航条。" src="docs/media/film-zh-still.webp" width="100%">
+  </picture>
+</a>
 
-[观看 30 秒原生演示](docs/media/playground.mp4) · [查看静态画面](docs/media/playground.png) · [了解录制方式](docs/verification.md#reproduce-the-readme-film)
+**《光，也有手感》** 48 秒有声宣传片 · [1080p](https://github.com/tylevnovik/gpui-liquid-glass/releases/download/v0.3.0/GPUI-Liquid-Glass-ZH-1080p60.mp4) · [4K](https://github.com/tylevnovik/gpui-liquid-glass/releases/download/v0.3.0/GPUI-Liquid-Glass-ZH-4K60.mp4) · [20 秒竖版](https://github.com/tylevnovik/gpui-liquid-glass/releases/download/v0.3.0/GPUI-Liquid-Glass-ZH-9x16.mp4) · [双环标识](https://github.com/tylevnovik/gpui-liquid-glass/releases/download/v0.3.0/GPUI-Liquid-Glass-Brand.zip) · [完整素材包](https://github.com/tylevnovik/gpui-liquid-glass/releases/download/v0.3.0/GPUI-Liquid-Glass-Film.zip)
 
 按住镜片，让它慢慢经过一个字母，再快速反向拖动。切到底部的网格，把折射调到零再调回来。Direct3D 11 渲染器在同一个窗口内采样已经画好的像素。玻璃下面的内容会弯折，最后绘制的按钮文字仍然清晰。
 
@@ -28,6 +30,8 @@
 默认跟随 Windows 动画与透明度设置。若松手时直接归位，在右侧打开 **Animate** 体验回弹。高对比度或系统关闭透明效果时会使用实色控件。进入 **Controls** 可以试用四种预设、切换外观，也可以暂存本次会话的参数。
 
 ## 在 Components 里试用 59 页交互示例
+
+[观看 30 秒原生演示](docs/media/playground.mp4) · [镜片动图](docs/media/lens.webp) · [查看静态画面](docs/media/playground.png) · [了解录制方式](docs/verification.md#reproduce-the-readme-film)
 
 打开 `glass-playground.exe`，点 **Components**。按 **Ctrl+F** 搜索控件名、UIKit 类名或用途，回车打开首项。右上角的回转箭头可以重置当前示例，**Copy Rust** 复制用法。[控件对照表](docs/uikit.md)把每一页都链接到 Rust 源码。
 
