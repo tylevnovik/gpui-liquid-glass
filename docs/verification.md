@@ -89,6 +89,8 @@ Run `--verify` at a fractional scale such as 125% or 175%. The [long menu replay
 
 The [edge regression](../src/components/picker/shape.rs) also checks menus that fit at rest but spring past the window margin. Run `cargo test --locked --lib spring_overshoot_keeps_a_fitting_row`. For a native check, center a 55-item Picker in a 788 × 720 logical-pixel window at 175% scaling. Open the first, 36th and last selections. Watch the row center against the trigger for the full first half-second, including peak spring travel around 167 ms. The rim can expand without moving a fitting row. Repeat at height 800 to check that free edges still bounce. Hold the last selection, drag one row up, and release. The 54th item must be selected.
 
+Run `cargo run --locked --release --features capture --example popup_bounds` at 100% and at a fractional scale. The [native menu check](../examples/popup_bounds.rs) opens eight command menus against the right edge of a 930 × 650 window in both glass and solid modes. It checks the fitted margin (14 device pixels at 175%, 8 at 100%), a stationary trigger and exactly one invocation of the clicked command. The popup origin is resolved before the children are painted, so the clickable rows use the same physical coordinates as the visible labels.
+
 For a short pass use `--tour` with `GLASS_TOUR` set to `Pop-up,Date & time,Font picker,Segmented controls,Sliders,Tab bar,Page control,Swipe & reorder,Context menus`. Repeat with `GLASS_SOLID=1`. The interaction checks cover the following cases.
 
 - Open the date, font and help panels. The button stays still and the panel stays on one side as it opens.

@@ -24,14 +24,29 @@ struct Layer {
     intensity: f32,
 }
 
-// The positioner rounds its displacement relative to its own layout bounds.
-// Correct the actual result instead of predicting the origin from the trigger
-// (which breaks for scrolled parents and half-pixel coordinates). Prepaint
-// the whole subtree together so its hitboxes and glyphs stay registered.
+// Keep the trigger and the positioner's fitted origin in one allocation.
+// The origin is published just before the deferred subtree is prepainted.
+#[derive(Default)]
+struct PopupPlacement {
+    trigger: Cell<Bounds<Pixels>>,
+    resolved: Cell<Option<Point<Pixels>>>,
+}
+
 struct AlignedPopup {
-    trigger: Rc<Cell<Bounds<Pixels>>>,
-    source_top: Pixels,
+    placement: Rc<PopupPlacement>,
+    source_top: Option<Pixels>,
     child: AnyElement,
+}
+
+// GPUI Base rounds the relative displacement to whole logical pixels.
+// Restore the fitted device-pixel origin, including in scrolled parents.
+// The child, its hitboxes and the positioner's occluding region then agree.
+fn fitted_offset(
+    offset: Point<Pixels>,
+    observed: Point<Pixels>,
+    fitted: Point<Pixels>,
+) -> Point<Pixels> {
+    offset + (fitted - observed)
 }
 
 fn baseline_adjustment(trigger: Pixels, popup: Pixels, source: Pixels, scale: f32) -> Pixels {
@@ -74,14 +89,21 @@ impl Element for AlignedPopup {
         w: &mut Window,
         cx: &mut App,
     ) {
-        let delta = baseline_adjustment(
-            self.trigger.get().top(),
-            bounds.top(),
-            self.source_top,
-            w.scale_factor(),
+        let origin = self.placement.resolved.take().unwrap_or(bounds.origin);
+        let mut fitted = w.pixel_snap_point(origin);
+        if let Some(source) = self.source_top {
+            fitted.y += baseline_adjustment(
+                self.placement.trigger.get().top(),
+                fitted.y,
+                source,
+                w.scale_factor(),
+            );
+        }
+        let offset = fitted_offset(
+            w.pixel_snap_point(w.element_offset()),
+            bounds.origin,
+            fitted,
         );
-        let mut offset = w.element_offset();
-        offset.y = w.pixel_snap(offset.y) + delta;
         w.with_absolute_element_offset(offset, |w| self.child.prepaint(w, cx));
     }
 
@@ -157,7 +179,7 @@ impl<A> Choice<A> {
 
 struct State {
     focus: FocusHandle,
-    anchor: Rc<Cell<Bounds<Pixels>>>,
+    placement: Rc<PopupPlacement>,
     value_x: Rc<Cell<Pixels>>,
     visible: Rc<Cell<Bounds<Pixels>>>,
     scroll: ScrollHandle,
@@ -186,7 +208,7 @@ impl State {
         .detach();
         Self {
             focus,
-            anchor: Default::default(),
+            placement: Default::default(),
             value_x: Default::default(),
             visible: Default::default(),
             scroll: ScrollHandle::new(),
@@ -370,7 +392,7 @@ impl<A: Clone + 'static> Menu<A> {
             // the button. Retain the old layout until the two shapes meet.
             if !s.confirmed || !glass {
                 s.expand(Plan::fit(
-                    s.anchor.get(),
+                    s.placement.trigger.get(),
                     w.viewport_size().height.into(),
                     self.choices.len(),
                     s.pivot,
@@ -410,7 +432,7 @@ impl<A: Clone + 'static> Menu<A> {
         let s = self.state.read(cx);
         if let Some(i) = s.row_at(at, self.choices.len(), w) {
             self.choose(i, w, cx);
-        } else if !s.anchor.get().contains(&at) {
+        } else if !s.placement.trigger.get().contains(&at) {
             self.set_open(false, w, cx);
         }
     }
@@ -660,7 +682,7 @@ impl<A: Clone + 'static> Menu<A> {
         layer: Layer,
     ) -> (Anchor, Pixels, AnyElement) {
         let s = self.state.read(cx);
-        let anchor = s.anchor.get();
+        let anchor = s.placement.trigger.get();
         let plan = s.plan;
         let right = matches!(button.kind, Style::End | Style::Appearance);
         let corner = match (plan.flip, right) {
@@ -768,17 +790,12 @@ impl<A: Clone + 'static> Menu<A> {
                 #[cfg(feature = "capture")]
                 crate::capture::record("sheet-menu", &bounds, _cx)
             });
-        let host = if p.glass {
-            AlignedPopup {
-                trigger: s.anchor.clone(),
-                source_top: px(shape.source_top),
-                child: host.into_any_element(),
-            }
-            .into_any_element()
-        } else {
-            host.into_any_element()
+        let content = AlignedPopup {
+            placement: s.placement.clone(),
+            source_top: p.glass.then_some(px(shape.source_top)),
+            child: host.into_any_element(),
         };
-        (corner, offset, host)
+        (corner, offset, content.into_any_element())
     }
 }
 
@@ -790,7 +807,7 @@ impl<A: Clone + 'static> Button<A> {
     // Keep one label until its list row is fully legible. The vertical shift
     // is zero unless a window edge requires the list to move.
     fn aligned_value(&self, p: Palette, s: &State, shape: &Shape, width: f32, shift: f32) -> Div {
-        let anchor = s.anchor.get();
+        let anchor = s.placement.trigger.get();
         let right = self.kind == Style::End;
         let from_x = f32::from(s.value_x.get())
             + if right {
@@ -923,7 +940,7 @@ impl<A: Clone + 'static> RenderOnce for Button<A> {
             let mut frame = s.motion.draw(w, cx);
             let plan = |s: &State| {
                 Plan::fit(
-                    s.anchor.get(),
+                    s.placement.trigger.get(),
                     w.viewport_size().height.into(),
                     self.choices.len(),
                     s.pivot,
@@ -960,7 +977,7 @@ impl<A: Clone + 'static> RenderOnce for Button<A> {
         });
         let s = state.read(cx);
         let focus = s.focus.clone();
-        let anchor = s.anchor.clone();
+        let placement = s.placement.clone();
         let value_x = s.value_x.clone();
         let (name, hint) = self.value();
         let selected = if hint.is_empty() {
@@ -1064,14 +1081,21 @@ impl<A: Clone + 'static> RenderOnce for Button<A> {
         let trigger = div()
             .child(trigger)
             .on_children_prepainted(move |bounds, _, _cx| {
-                anchor.set(bounds[0]);
+                placement.trigger.set(bounds[0]);
                 #[cfg(feature = "capture")]
                 crate::capture::record(&kind, &bounds, _cx);
             });
         let mut popup = Popup::new("popup", trigger).flex_shrink_0();
         if let Some(layer) = layer {
             let (corner, offset, content) = menu.popup(&self, p, w, cx, layer);
-            popup = popup.anchor(corner).offset(offset).content(content);
+            let placement = s.placement.clone();
+            popup = popup
+                .anchor(corner)
+                .offset(offset)
+                .on_position(move |position, _| {
+                    placement.resolved.set(Some(position.bounds.origin));
+                })
+                .content(content);
         }
         let toggle = menu.clone();
         let confirm = menu.clone();
@@ -1113,7 +1137,27 @@ impl<A: Clone + 'static> RenderOnce for Button<A> {
 
 #[cfg(test)]
 mod baseline_tests {
-    use super::{baseline_adjustment, px};
+    use super::{baseline_adjustment, fitted_offset, point, px};
+
+    #[test]
+    fn right_edge_keeps_the_fitted_margin_in_a_scrolled_parent() {
+        // A 930 × 650 window at 175% is 1628 × 1138 device pixels.
+        // The rounded displacement used to leave a 13 px right inset.
+        let scale = 1.75;
+        let device = |v: f32| px(v / scale);
+        let width = device(367.);
+        let fitted = point(device(1628. - 14.) - width, device(388.));
+        let observed = point(device(1248.), device(387.));
+        for scroll in [0., 131., -81.] {
+            let parent = point(device(75.), device(scroll));
+            let offset = fitted_offset(observed - parent, observed, fitted);
+            let origin = parent + offset;
+            assert!((origin.y - fitted.y).abs() < px(0.001));
+            assert!((device(1628.) - origin.x - width - device(14.)).abs() < px(0.001));
+            assert_eq!(fitted_offset(offset, fitted, fitted), offset);
+        }
+    }
+
     #[test]
     fn correct_the_observed_origin_at_half_pixels_but_respect_window_edges() {
         let scale = 1.5;
