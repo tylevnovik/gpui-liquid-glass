@@ -134,43 +134,59 @@ impl<T: 'static> RenderOnce for ScrollingTabBar<T> {
             .shadow(p.floating_shadow(true));
         let name = current.title.clone();
         let glyph = current.icon;
-        if t > 0. {
+        let mini_alpha = fraction(t * 3.);
+        let wide_alpha = fraction(1. - t * 1.8);
+        // Opacity alone leaves hitboxes active. Give the more visible layer
+        // the only click and keyboard target during the crossfade.
+        let mini_active = mini_alpha >= wide_alpha;
+        if mini_alpha > 0. {
             let x =
                 inset + (width - 2. * inset) * (bar.active as f32 + 0.5) / bar.items.len() as f32;
             let left = (x - 0.5 * mini).max(0.) * (1. - ease((t * 1.45).min(1.)));
             let sym = icon(glyph, 23. + 2. * t, p.blue);
-            let button = tap((ElementId::from(id), "expand"))
+            let button = if mini_active {
+                tap((ElementId::from(id), "expand"))
+                    .aria_label(name)
+                    .aria_expanded(false)
+                    .rounded_full()
+                    .with_feedback(p.feedback())
+                    .on_click(w.listener_for(&state, |s, _, _, cx| {
+                        s.expand();
+                        cx.notify()
+                    }))
+            } else {
+                row().id((ElementId::from(id), "symbol")).rounded_full()
+            };
+            let button = button
                 .absolute()
                 .left(px(left))
                 .bottom(px((height - mini) * 0.5))
                 .size(px(mini))
                 .justify_center()
-                .rounded_full()
-                .opacity(fraction(t * 3.))
-                .aria_label(name)
-                .aria_expanded(false)
-                .with_feedback(p.feedback())
-                .child(sym)
-                .on_click(w.listener_for(&state, |s, _, _, cx| {
-                    s.expand();
-                    cx.notify()
-                }));
+                .opacity(mini_alpha)
+                .child(sym);
+            #[cfg(feature = "capture")]
+            let button = button.when(mini_active, |d| {
+                d.child(
+                    canvas(
+                        move |b, _, cx| crate::capture::record(&format!("{id}-expand"), &[b], cx),
+                        |_, _, _, _| {},
+                    )
+                    .absolute()
+                    .inset_0(),
+                )
+            });
             surface = surface.child(button);
         }
-        if t < 0.57 {
-            let wide = bar.build_content(p, change, false);
+        if wide_alpha > 0. {
+            let wide = bar.build_content(p, change, false).passive(mini_active);
             surface = surface.child(
                 div()
                     .absolute()
                     .inset_0()
                     .rounded_full()
                     .overflow_hidden()
-                    .child(
-                        div()
-                            .w(px(width))
-                            .opacity(fraction(1. - t * 1.8))
-                            .child(wide),
-                    ),
+                    .child(div().w(px(width)).opacity(wide_alpha).child(wide)),
             );
         }
         let mut frame = div()

@@ -47,7 +47,13 @@ impl Driver<'_> {
         self.dispatch(Pointer::Up, b);
         self.settle();
         ensure!(self.gallery().selection.period == 1);
-        self.hit("visit-period", 2)?;
+        let last = self.rect("visit-period", 2)?;
+        self.click(point(last.left(), last.center().y));
+        self.settle();
+        ensure!(
+            self.gallery().selection.period == 2,
+            "A joined edge went to the previous tab"
+        );
         self.hit("visit-view", 2)?;
         self.hit("lock-period", 1)?;
         self.hit("visit-view", 0)?;
@@ -62,6 +68,14 @@ impl Driver<'_> {
     }
     pub(super) fn check_switches(&mut self) -> Result<()> {
         let rail = self.rect("volume-slider", 0)?;
+        let initial = self.gallery().selection.level;
+        let thumb = self.on_rail("volume-slider", initial)?;
+        self.click(thumb + point(px(9.), px(0.)));
+        self.settle();
+        ensure!(
+            self.gallery().selection.level == initial,
+            "A stationary grab changed the slider"
+        );
         let a = rail.center();
         let b = point(rail.right() - px(12.), a.y);
         self.dispatch(Pointer::Down, a);

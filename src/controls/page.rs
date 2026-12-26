@@ -49,35 +49,39 @@ const PAD: f32 = 10.;
 
 #[derive(Default)]
 struct Contact {
-    bounds: Bounds<Pixels>,
+    lefts: Vec<Pixels>,
     preview: Option<usize>,
     start: usize,
     lift: Slide,
     action: Option<Handler<PageChange>>,
 }
 
-fn visible(selection: usize, count: usize) -> std::ops::Range<usize> {
-    let start = selection
-        .saturating_sub(DOTS / 2)
-        .min(count.saturating_sub(DOTS));
-    start..start + count.min(DOTS)
-}
-
-fn index(local: f32, first: usize, count: usize) -> usize {
-    let slots = ((local - PAD) / PITCH).floor() as isize;
-    first
-        .saturating_add_signed(slots)
-        .min(count.saturating_sub(1))
-}
 impl Contact {
-    fn track(
-        &mut self,
-        point: Point<Pixels>,
-        count: usize,
-        w: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        let next = index((point.x - self.bounds.left()).into(), self.start, count);
+    fn visible(&self, selected: usize, count: usize) -> std::ops::Range<usize> {
+        // Scrubbing moves the highlight, not the pages under the pointer.
+        let first = if self.preview.is_some() {
+            self.start
+        } else {
+            selected.saturating_sub(DOTS / 2)
+        };
+        let start = first.min(count.saturating_sub(DOTS));
+        start..start + count.min(DOTS)
+    }
+
+    fn index(&self, x: Pixels) -> Option<usize> {
+        // Adjacent cells share a boundary. Its first pixel belongs to the
+        // cell on the right. Padding selects the nearest *visible* page.
+        let slot = self
+            .lefts
+            .partition_point(|&left| left <= x)
+            .saturating_sub(1);
+        self.lefts.get(slot).map(|_| self.start + slot)
+    }
+
+    fn track(&mut self, point: Point<Pixels>, w: &mut Window, cx: &mut Context<Self>) {
+        let Some(next) = self.index(point.x) else {
+            return;
+        };
         if self.preview != Some(next) {
             self.preview = Some(next);
             if let Some(action) = &self.action {
@@ -127,15 +131,18 @@ impl RenderOnce for PageControl {
             .detach();
             Contact::default()
         });
-        let (preview, lift) = contact.update(cx, |s, cx| {
+        let (preview, range, lift) = contact.update(cx, |s, cx| {
             s.action = Some(change.clone());
             if s.preview.is_some_and(|i| i >= count) {
                 s.preview = None;
             }
-            (s.preview, s.lift.pressure(s.preview.is_some(), w, cx))
+            (
+                s.preview,
+                s.visible(selected, count),
+                s.lift.pressure(s.preview.is_some(), w, cx),
+            )
         });
         let current = preview.unwrap_or(selected);
-        let range = visible(current, count);
         let first = range.start;
         let dots = range.clone().map(|i| {
             let far = (i == range.start && i != 0) || (i + 1 == range.end && i + 1 < count);
@@ -185,7 +192,13 @@ impl RenderOnce for PageControl {
             )
             .children(dots)
             .on_children_prepainted(move |b, _, cx| {
-                measure.update(cx, |s, _| s.bounds = b[0]);
+                // The background is child zero. Use actual device-snapped
+                // cell positions instead of adding an unsnapped pitch.
+                measure.update(cx, |s, _| {
+                    s.start = first;
+                    s.lefts.clear();
+                    s.lefts.extend(b[1..].iter().map(|cell| cell.left()));
+                });
                 #[cfg(feature = "capture")]
                 crate::capture::record(id, &b[1..], cx);
             })
@@ -203,24 +216,21 @@ impl RenderOnce for PageControl {
             .focus_visible(move |s| s.shadow(focus_ring(p.blue)))
             .on_mouse_down(
                 MouseButton::Left,
-                w.listener_for(&contact, move |s, e: &MouseDownEvent, w, cx| {
-                    s.start = first;
+                w.listener_for(&contact, |s, e: &MouseDownEvent, w, cx| {
                     s.lift.press();
-                    s.track(e.position, count, w, cx);
+                    s.track(e.position, w, cx);
                 }),
             )
-            .on_mouse_move(
-                w.listener_for(&contact, move |s, e: &MouseMoveEvent, w, cx| {
-                    if s.preview.is_some() && e.pressed_button == Some(MouseButton::Left) {
-                        s.track(e.position, count, w, cx);
-                    }
-                }),
-            )
+            .on_mouse_move(w.listener_for(&contact, |s, e: &MouseMoveEvent, w, cx| {
+                if s.preview.is_some() && e.pressed_button == Some(MouseButton::Left) {
+                    s.track(e.position, w, cx);
+                }
+            }))
             .on_mouse_up(
                 MouseButton::Left,
-                w.listener_for(&contact, move |s, e: &MouseUpEvent, w, cx| {
+                w.listener_for(&contact, |s, e: &MouseUpEvent, w, cx| {
                     if s.preview.is_some() {
-                        s.track(e.position, count, w, cx);
+                        s.track(e.position, w, cx);
                         s.finish(true, w, cx);
                     }
                 }),
@@ -255,15 +265,54 @@ impl RenderOnce for PageControl {
 
 #[cfg(test)]
 mod tests {
-    use super::{PAD, PITCH, index, visible};
+    use super::{Contact, DOTS, px};
     #[test]
     fn page_windows_and_edges() {
-        assert_eq!(visible(0, 0), 0..0);
-        assert_eq!(visible(0, 3), 0..3);
-        assert_eq!(visible(12, 25), 8..17);
-        assert_eq!(visible(24, 25), 16..25);
-        assert_eq!(index(1., 0, 4), 0);
-        assert_eq!(index(PAD + PITCH * 2.5, 5, 14), 7);
-        assert_eq!(index(1e4, 0, 4), 3);
+        let s = Contact::default();
+        assert_eq!(s.visible(0, 0), 0..0);
+        assert_eq!(s.visible(0, 3), 0..3);
+        assert_eq!(s.visible(12, 25), 8..17);
+        assert_eq!(s.visible(24, 25), 16..25);
+        assert_eq!(s.index(px(0.)), None);
+    }
+
+    #[test]
+    fn scrubbing_keeps_the_same_nine_pages_until_commit_or_cancel() {
+        let mut s = Contact {
+            lefts: (0..DOTS).map(|i| px(10. + 19. * i as f32)).collect(),
+            ..Default::default()
+        };
+        let original = s.visible(9, 20);
+        assert_eq!(original, 5..14);
+        s.start = original.start;
+        for (slot, page) in [(8, 13), (0, 5), (7, 12), (8, 13)] {
+            let x = s.lefts[slot] + px(9.);
+            s.preview = s.index(x);
+            assert_eq!(s.preview, Some(page));
+            let shown = s.visible(page, 20);
+            assert_eq!(shown, original);
+            assert_eq!(shown.start + slot, s.index(x).unwrap());
+        }
+        let committed = s.preview.take().unwrap();
+        assert_eq!(s.visible(committed, 20), 9..18);
+        assert_eq!(s.visible(9, 20), original);
+    }
+
+    #[test]
+    fn snapped_slot_edges_and_padding_never_select_hidden_pages() {
+        // 150% scale, 28 device pixels per slot rather than 19 * 1.5.
+        let dip = |x: usize| px(x as f32 / 1.5);
+        let s = Contact {
+            start: 5,
+            lefts: (0..DOTS).map(|i| dip(115 + i * 28)).collect(),
+            ..Default::default()
+        };
+        for slot in 0..DOTS {
+            let left = 115 + slot * 28;
+            assert_eq!(s.index(dip(left)), Some(5 + slot));
+            assert_eq!(s.index(dip(left + 27)), Some(5 + slot));
+        }
+        assert_eq!(s.index(dip(100)), Some(5));
+        assert_eq!(s.index(dip(115 + DOTS * 28 + 10)), Some(13));
     }
 }

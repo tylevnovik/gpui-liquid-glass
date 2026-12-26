@@ -57,34 +57,12 @@ struct State {
     bounds: Bounds<Pixels>,
     origin: Option<f32>,
     contact: Option<f32>,
-    grip: Grip,
+    grip: Grip<f32>,
     motion: Liquid,
     hover: Slide,
     over: bool,
     focus: FocusHandle,
     change: Change,
-}
-
-#[derive(Default)]
-struct Grip {
-    at: f32,
-    offset: f32,
-}
-
-impl Grip {
-    fn new(at: f32, thumb: f32) -> Self {
-        let offset = at - thumb;
-        Self {
-            at,
-            offset: if offset.abs() <= 13.5 { offset } else { 0. },
-        }
-    }
-
-    // Take hold anywhere on the thumb without changing the value. The
-    // contact relaxes towards the middle over a longer drag.
-    fn follow(&self, x: f32) -> f32 {
-        x - self.offset * (-(x - self.at).abs() / 54.).exp()
-    }
 }
 
 fn unit(x: f32) -> f32 {
@@ -103,9 +81,11 @@ impl State {
             return;
         }
         let width = self.bounds.size.width.into();
-        let x = self.grip.follow(f32::from(at.x - self.bounds.left()));
+        let (x, value) = self
+            .grip
+            .sample(f32::from(at.x - self.bounds.left()), |x| fraction(x, width));
         self.contact = Some(x);
-        (self.change)(&fraction(x, width), w, cx);
+        (self.change)(&value, w, cx);
         cx.notify();
     }
     fn finish(&mut self, at: Option<Point<Pixels>>, w: &mut Window, cx: &mut Context<Self>) {
@@ -141,6 +121,7 @@ impl RenderOnce for Slider {
             color,
             change,
         } = self;
+        let width = f32::from(w.pixel_snap(px(width)));
         let state = w.use_keyed_state(id, cx, |w, cx: &mut Context<State>| {
             cx.observe_window_activation(w, |s, w, cx| {
                 if !w.is_window_active() {
@@ -280,7 +261,8 @@ impl RenderOnce for Slider {
                     s.origin = Some(value);
                     s.grip = Grip::new(
                         f32::from(e.position.x - s.bounds.left()),
-                        center(value, width),
+                        center(value, s.bounds.size.width.into()),
+                        value,
                     );
                     s.drag(e.position, w, cx);
                 }),
@@ -317,10 +299,33 @@ mod tests {
     fn contact_is_continuous_and_reaches_both_stops() {
         let x = center(0.35, 224.);
         for at in [x - 12., x, x + 12.] {
-            let g = Grip::new(at, x);
-            assert!((fraction(g.follow(at), 224.) - 0.35).abs() < 1e-6);
-            assert_eq!(fraction(g.follow(0.), 224.), 0.);
-            assert_eq!(fraction(g.follow(224.), 224.), 1.);
+            let g = Grip::new(at, x, 0.35);
+            let level = |at| g.sample(at, |x| fraction(x, 224.)).1;
+            assert_eq!(level(at), 0.35);
+            assert_eq!(level(0.), 0.);
+            assert_eq!(level(224.), 1.);
         }
+    }
+
+    #[test]
+    fn fractional_width_preserves_the_original_value_only_on_thumb_contact() {
+        let width = 279. / 1.25;
+        for value in [0., 0.12345679, 0.5, 0.65, 1.] {
+            let x = center(value, width);
+            let at = x + 9.;
+            let grip = Grip::new(at, x, value);
+            assert_eq!(grip.sample(at, |x| fraction(x, width)).1, value);
+            let moved = grip.sample(at - 10., |x| fraction(x, width)).1;
+            if value == 0. {
+                assert_eq!(moved, 0.);
+            } else {
+                assert!(moved < value);
+            }
+        }
+        let grip = Grip::new(60., center(0.5, width), 0.5);
+        assert_eq!(
+            grip.sample(60., |x| fraction(x, width)).1,
+            fraction(60., width)
+        );
     }
 }

@@ -182,6 +182,13 @@ impl Driver<'_> {
     pub(super) fn check_geometry(&mut self, demo: Demo, compact: bool) -> Result<()> {
         let size = if compact { "compact" } else { "wide" };
         match demo {
+            Demo::Picker if compact => {
+                self.open_panel("latency-help")?;
+                self.save("compact-popover")?;
+                self.key("escape")?;
+                self.settle();
+                ensure!(!self.gallery().selection.notes);
+            }
             Demo::Metrics => {
                 self.hover_target("figures", 0)?;
                 self.group_corners("figures", 2)?;
@@ -248,7 +255,11 @@ impl Driver<'_> {
                 self.resting_rail("destinations", 4, 0, TAB_INSET)?;
                 self.hit("destinations", 3)?;
                 self.resting_rail("destinations", 4, 3, TAB_INSET)?;
-                self.hit("inline-tabs", 0)?;
+                // Inspect the first frame after changing cell geometry before
+                // a second render or a spring can mask a stale selection.
+                self.click(self.at("inline-tabs", 0)?);
+                self.resting_rail("destinations", 4, 3, SEGMENT_INSET)?;
+                self.settle();
                 self.resting_rail("destinations", 4, 3, SEGMENT_INSET)?;
             }
             Demo::Scrolling => {

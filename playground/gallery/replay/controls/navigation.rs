@@ -43,12 +43,40 @@ impl Driver<'_> {
             self.gallery().navigation_demo.preview == Some(3)
                 && self.gallery().navigation_demo.page == 0
         );
+        self.dispatch(Pointer::Drag, a);
+        self.draw(0.016);
+        ensure!(self.gallery().navigation_demo.preview == Some(0));
+        self.dispatch(Pointer::Drag, b);
+        self.draw(0.016);
+        ensure!(self.gallery().navigation_demo.preview == Some(3));
         self.dispatch(Pointer::Up, b - point(px(0.), px(50.)));
         self.settle();
         ensure!(
             self.gallery().navigation_demo.preview.is_none()
                 && self.gallery().navigation_demo.page == 0
         );
+        // Fractional display scales can put the first pixel of a snapped
+        // cell to the left of its nominal position. Check down and up there.
+        for index in 0..4 {
+            let slot = self.rect("dots", index)?;
+            let edge = point(slot.left(), slot.center().y);
+            let before = self.gallery().navigation_demo.page;
+            self.dispatch(Pointer::Down, edge);
+            self.draw(0.016);
+            ensure!(
+                self.gallery().navigation_demo.preview == Some(index)
+                    && self.gallery().navigation_demo.page == before
+                    && self.rect("dots", index)? == slot,
+                "Page slot {index} moved or previewed the wrong page"
+            );
+            self.dispatch(Pointer::Up, edge);
+            self.settle();
+            ensure!(
+                self.gallery().navigation_demo.preview.is_none()
+                    && self.gallery().navigation_demo.page == index,
+                "Page slot {index} did not commit its preview"
+            );
+        }
         self.hit("dots", 2)?;
         self.key("right")?;
         ensure!(self.gallery().navigation_demo.page == 3);
@@ -142,6 +170,42 @@ impl Driver<'_> {
         ensure!(self.gallery().reading.current == 1);
         self.hit("travel-tabs-dock", 1)?;
         ensure!(self.rect("travel-tabs-dock", 1)?.size.width == wide.size.width);
+        if !self.cx.reduce_motion() {
+            // Displace once. A gliding wheel would legitimately minimize
+            // the dock again after the click.
+            let scroll = &self.gallery().reading.scroll;
+            scroll.set_offset(scroll.offset() - point(px(0.), px(40.)));
+            // Tap the small symbol while the fading full bar is still under
+            // it. Keep the clock fixed between down and up on this frame.
+            let mut clicked = false;
+            for _ in 0..48 {
+                let rects = &mut self.cx.global_mut::<glass::capture::Preview>().rects;
+                rects.remove("travel-tabs-expand");
+                rects.remove("travel-tabs");
+                self.draw(0.004);
+                if let Ok(button) = self.at("travel-tabs-expand", 0)
+                    && self.rect("travel-tabs", 0).is_ok()
+                    && button.x < wide.center().x
+                {
+                    for action in [Pointer::Move, Pointer::Down, Pointer::Up] {
+                        self.dispatch(action, button);
+                        self.draw(0.);
+                    }
+                    clicked = true;
+                    break;
+                }
+            }
+            ensure!(clicked, "Missing the tab bar crossfade");
+            self.settle();
+            ensure!(
+                self.gallery().reading.tab == 2,
+                "The fading tab bar changed destinations"
+            );
+            ensure!(
+                self.rect("travel-tabs-dock", 1)?.size.width == wide.size.width,
+                "The small button did not expand the bar"
+            );
+        }
         turn(self, -5.);
         self.draw(0.04);
         self.draw(0.065);

@@ -83,6 +83,21 @@ A single-shot application exits after saving. For sequences use `capture::run` w
 
 The [native geometry checks](../playground/gallery/replay/geometry.rs) run in `--verify`, `--gallery` and matching `--tour` pages. They compare the actual bounds and window pixels in both layouts. The separate backdrop comparison can match perfectly when both render paths draw the same layout mistake.
 
+### Fractional scaling and interrupted gestures
+
+Run `--verify` at a fractional scale such as 125% or 175%. The [long menu replay](../playground/presets/replay.rs) creates 55 temporary presets and measures the current option against its trigger at 31 instants from 8 to 650 ms. Allow one physical pixel for the difference between odd and even heights. Inspect `long-picker-40.png` and `long-picker-650.png` for a continuous label. Escape must preserve the current value. Opening again and clicking the adjacent row must choose exactly that row. A selection constrained by a window edge travels with the opening list.
+
+For a short pass use `--tour` with `GLASS_TOUR` set to `Pop-up,Date & time,Font picker,Segmented controls,Sliders,Tab bar,Page control,Swipe & reorder,Context menus`. Repeat with `GLASS_SOLID=1`. The interaction checks cover the following cases.
+
+- Open the date, font and help panels. The button stays still and the panel stays on one side as it opens.
+- Grab a wheel or a reordered row while it is moving. Use the visible position for the press. Check cancellation and release without a second move.
+- Click the first pixel of a joined segment or page dot. The cell beginning there owns the click. Changing tab geometry must place the selection correctly on the first frame.
+- Press and release off center on the slider thumb without changing its value. Activate the small expand button while the larger rail is still fading.
+
+The unit tests also exercise a page window with more than nine dots, offscreen menu choices after disabled entries, and a page scrubber with more pages than distinct pixel positions.
+
+### More layout checks
+
 ```powershell
 try {
     $env:GLASS_TOUR = 'Metric cards,Data table,Stepper,Progress & gauges,Segmented controls,Sliders,Tab bar,Image view,Color wells,Onscreen keyboard,Swipe & reorder'

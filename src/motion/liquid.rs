@@ -189,6 +189,12 @@ impl Body {
 }
 
 impl Liquid {
+    pub(crate) fn resting(&self) -> bool {
+        self.body
+            .as_ref()
+            .is_none_or(|body| body.settled && !body.target.held)
+    }
+
     pub fn press(&mut self) {
         self.impulse = true;
         self.release = None;

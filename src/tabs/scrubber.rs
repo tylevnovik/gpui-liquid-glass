@@ -25,33 +25,11 @@ pub(crate) struct Scrubber {
 #[derive(Default)]
 struct State {
     bounds: Bounds<Pixels>,
-    contact: Option<f32>,
-    grip: Grip,
+    contact: Option<(f32, usize)>,
+    grip: Grip<usize>,
     motion: Liquid,
     hover: Slide,
     over: bool,
-}
-
-#[derive(Default)]
-struct Grip {
-    at: f32,
-    offset: f32,
-}
-
-impl Grip {
-    fn new(at: f32, thumb: f32) -> Self {
-        let offset = at - thumb;
-        Self {
-            at,
-            offset: if offset.abs() <= 13.5 { offset } else { 0. },
-        }
-    }
-
-    // Take hold anywhere on the thumb without changing the page. The
-    // contact relaxes towards the middle over a longer drag.
-    fn follow(&self, x: f32) -> f32 {
-        x - self.offset * (-(x - self.at).abs() / 54.).exp()
-    }
 }
 
 fn page_at(x: f32, width: f32, last: usize) -> usize {
@@ -67,14 +45,20 @@ fn center(page: usize, width: f32, last: usize) -> f32 {
 }
 
 impl State {
-    fn preview(&mut self, at: Point<Pixels>, last: usize, cx: &mut Context<Self>) -> Option<Seek> {
+    fn sample(&self, at: Point<Pixels>, last: usize) -> (f32, usize) {
         let width = self.bounds.size.width.into();
-        let x = self.grip.follow(f32::from(at.x - self.bounds.left()));
-        let previous = self.contact.replace(x);
-        let page = page_at(x, width, last);
+        let (x, page) = self.grip.sample(f32::from(at.x - self.bounds.left()), |x| {
+            page_at(x, width, last)
+        });
+        (x, page.min(last.max(1)))
+    }
+
+    fn preview(&mut self, at: Point<Pixels>, last: usize, cx: &mut Context<Self>) -> Option<Seek> {
+        let (x, page) = self.sample(at, last);
+        let previous = self.contact.replace((x, page));
         cx.notify();
         previous
-            .is_none_or(|p| page_at(p, width, last) != page)
+            .is_none_or(|(_, p)| p != page)
             .then_some(Seek::Preview(page))
     }
 
@@ -88,10 +72,10 @@ impl State {
         cx.notify();
         Some(match at {
             Some(at) => {
-                let x = self.grip.follow(f32::from(at.x - self.bounds.left()));
+                let (x, page) = self.sample(at, last);
                 let width: f32 = self.bounds.size.width.into();
                 self.motion.release(x.clamp(PAD - 12., width - PAD + 12.));
-                Seek::Commit(page_at(x, width, last))
+                Seek::Commit(page)
             }
             None => Seek::Cancel,
         })
@@ -109,6 +93,7 @@ impl RenderOnce for Scrubber {
             width,
             seek,
         } = self;
+        let width = f32::from(w.pixel_snap(px(width)));
         let cancel = seek.clone();
         let state = w.use_keyed_state((id, 12usize), cx, |w, cx: &mut Context<State>| {
             cx.observe_window_activation(w, move |s, w, cx| {
@@ -123,7 +108,9 @@ impl RenderOnce for Scrubber {
         });
         let (body, hover, held) = state.update(cx, |s, cx| {
             let held = s.contact.is_some();
-            let x = s.contact.unwrap_or_else(|| center(page, width, last));
+            let x = s
+                .contact
+                .map_or_else(|| center(page, width, last), |(x, _)| x);
             let dy = f32::from(w.mouse_position().y - s.bounds.center().y);
             let body = s.motion.frame(
                 Target {
@@ -208,7 +195,8 @@ impl RenderOnce for Scrubber {
                     s.motion.press();
                     s.grip = Grip::new(
                         f32::from(e.position.x - s.bounds.left()),
-                        center(page, width, last),
+                        center(page, s.bounds.size.width.into(), last),
+                        page,
                     );
                     if let Some(event) = s.preview(e.position, last, cx) {
                         start(&event, w, cx);
@@ -258,12 +246,26 @@ mod tests {
     fn picking_up_the_thumb_off_center_keeps_the_page_and_both_ends_reachable() {
         let x = center(103, 224., 3425);
         for at in [x - 12., x, x + 12.] {
-            let grip = Grip::new(at, x);
-            assert_eq!(page_at(grip.follow(at), 224., 3425), 103);
-            assert_eq!(page_at(grip.follow(0.), 224., 3425), 1);
-            assert_eq!(page_at(grip.follow(224.), 224., 3425), 3425);
+            let grip = Grip::new(at, x, 103);
+            let page = |at| grip.sample(at, |x| page_at(x, 224., 3425)).1;
+            assert_eq!(page(at), 103);
+            assert_eq!(page(0.), 1);
+            assert_eq!(page(224.), 3425);
         }
-        assert_eq!(Grip::new(100., x).follow(100.), 100.);
+        assert_eq!(Grip::new(100., x, 103).sample(100., |_| 0), (100., 0));
+    }
+    #[test]
+    fn press_and_release_on_a_fractional_rail_cannot_change_the_page() {
+        let width = 279. / 1.25;
+        assert_eq!(page_at(center(1713, 223., 3425), width, 3425), 1711);
+        for (page, last) in [(1713, 3425), (17_000_011, 100_000_000)] {
+            let x = center(page, width, last);
+            for at in [x - 9., x, x + 9.] {
+                let grip = Grip::new(at, x, page);
+                assert_eq!(grip.sample(at, |x| page_at(x, width, last)).1, page);
+                assert!(grip.sample(at + 2., |x| page_at(x, width, last)).1 > page);
+            }
+        }
     }
     #[test]
     fn rail_is_one_based_and_rounds_to_the_nearest_page() {

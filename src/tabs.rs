@@ -3,6 +3,8 @@
 pub(crate) mod scrubber;
 mod slider;
 pub use slider::Slider;
+mod grip;
+use grip::Grip;
 
 use crate::{
     components::*,
@@ -28,6 +30,7 @@ struct Slot {
 #[derive(Default)]
 struct Track {
     rail: Bounds<Pixels>,
+    resting_cell: Option<Bounds<Pixels>>,
     cross: Slot,
     slots: Vec<Option<Slot>>,
     held: Option<f32>,
@@ -43,6 +46,15 @@ impl Track {
     // Leave section headings inert, but make the small space between tabs
     // forgiving. Pointer travel is continuous, independent of hit targets.
     fn index(&self, at: f32) -> Option<usize> {
+        // Like GPUI's Bounds::contains, assign a shared edge to the cell
+        // beginning there. Only use the nearest-cell rule in a gap.
+        if let Some(i) = self
+            .slots
+            .iter()
+            .rposition(|slot| slot.is_some_and(|s| at >= s.start && at < s.start + s.length))
+        {
+            return Some(i);
+        }
         let (index, distance) = self
             .slots
             .iter()
@@ -115,6 +127,7 @@ enum Item {
 #[derive(gpui::IntoElement)]
 pub struct Tabs {
     disabled: bool,
+    passive: bool,
     id: &'static str,
     group: Div,
     items: Vec<Item>,
@@ -138,6 +151,7 @@ impl Tabs {
         Self {
             id,
             disabled: false,
+            passive: false,
             group: group.relative().flex_shrink_0(),
             items: vec![],
             commands: vec![],
@@ -220,6 +234,13 @@ impl Tabs {
     /// still supplies the resting lens position.
     pub fn disabled(mut self, disabled: bool) -> Self {
         self.disabled = disabled;
+        self
+    }
+
+    /// During a crossfade leave the outgoing rail visible without keeping a
+    /// second pointer or keyboard target underneath its replacement.
+    pub(crate) fn passive(mut self, passive: bool) -> Self {
+        self.passive = passive;
         self
     }
 
@@ -435,12 +456,13 @@ impl RenderOnce for Tabs {
             .detach();
             Track::default()
         });
-        let (hover, frame, cross) = state.update(cx, |t, cx| {
-            if self.disabled {
+        let disabled = self.disabled || self.passive;
+        let (hover, frame, cross, resting) = state.update(cx, |t, cx| {
+            if disabled {
                 t.hover = None;
                 t.cancel(cx);
             }
-            if self.disabled || !self.waiting {
+            if disabled || !self.waiting {
                 t.pending = None;
             }
             let slot = t
@@ -479,7 +501,12 @@ impl RenderOnce for Tabs {
                 );
                 (motion, t.rail)
             });
-            (hover, frame, t.cross)
+            let resting = if !held && (frame.is_none() || t.motion.resting()) {
+                t.pending.or(self.active)
+            } else {
+                None
+            };
+            (hover, frame, t.cross, resting)
         });
         let mut thumb = div().absolute();
         let mut raised = div().absolute();
@@ -507,12 +534,43 @@ impl RenderOnce for Tabs {
                     .opacity(alpha),
             );
         }
-        if let Some((body, rail)) = frame {
+        if resting.is_some() || frame.is_some() {
             let fill = match self.surface {
                 Selection::Segment => p.segment(),
                 Selection::Tinted => tint(p.blue, if p.dark { 50 } else { 27 }),
                 Selection::Card(color) => tint(color, if p.dark { 39 } else { 23 }),
             };
+            let mut style = StyleRefinement::default().rounded(radius).bg(fill);
+            if matches!(self.surface, Selection::Segment) {
+                style = style.border_1().border_color(p.stroke()).shadow(vec![
+                    BoxShadow::new(px(0.), px(1.), tint(0x101020, 35).into()).blur_radius(px(3.)),
+                ]);
+            }
+            if resting.is_some() {
+                // Paint from the measured cell in this frame. Waiting for a
+                // second layout leaves the first frame empty and makes the
+                // selection chase the rail when its size changes.
+                let track = state.clone();
+                let style = gpui::Style::default().refined(style);
+                thumb = thumb.inset_0().child(
+                    canvas(
+                        |_, _, _| (),
+                        move |_, _, w, cx| {
+                            if let Some(cell) = track.read(cx).resting_cell {
+                                style.paint(cell, w, cx, |_, _| {});
+                            }
+                        },
+                    )
+                    .absolute()
+                    .inset_0(),
+                );
+            } else {
+                thumb.style().refine(&style);
+            }
+        }
+        if let Some((body, rail)) = frame
+            && resting.is_none()
+        {
             let clear = if p.glass { body.glass } else { 0. };
             let lift = body.lift * if p.glass { 1. } else { 0.18 };
             let along = axis(point(rail.size.width, rail.size.height), vertical);
@@ -535,17 +593,9 @@ impl RenderOnce for Tabs {
                 start: center - length * 0.5,
                 length,
             };
-            // Both the resting fill and the floating lens use this one body.
+            // Keep fill and lens together during the transition.
             thumb = place(thumb, slot, depth, shift)
-                .rounded(radius)
-                .bg(fill)
-                .opacity(1. - if p.glass { clear } else { body.glass * 0.24 })
-                .when(matches!(self.surface, Selection::Segment), |d| {
-                    d.border_1().border_color(p.stroke()).shadow(vec![
-                        BoxShadow::new(px(0.), px(1.), tint(0x101020, 35).into())
-                            .blur_radius(px(3.)),
-                    ])
-                });
+                .opacity(1. - if p.glass { clear } else { body.glass * 0.24 });
             if clear > 0.001 {
                 if !vertical {
                     base = base.rounded(if card { px(21.) } else { px(100.) }).bg(tint(
@@ -568,7 +618,6 @@ impl RenderOnce for Tabs {
                     .opacity(clear);
             }
         }
-        let disabled = self.disabled;
         let commands = Rc::new(self.commands);
         let faces = commands.clone();
         let items = self
@@ -605,13 +654,16 @@ impl RenderOnce for Tabs {
                 // optional headings must never change the release target.
                 let origin = axis(bounds[0].origin, vertical);
                 let cells = &bounds[3..3 + enabled.len()];
+                let cell = resting.and_then(|i| cells.get(i).copied());
                 #[cfg(feature = "capture")]
                 {
                     crate::capture::record(self.id, cells, cx);
-                    crate::capture::record(&format!("{}-planes", self.id), &bounds[..3], cx);
+                    let planes = [bounds[0], cell.unwrap_or(bounds[1]), bounds[2]];
+                    crate::capture::record(&format!("{}-planes", self.id), &planes, cx);
                 }
-                geometry.update(cx, |t, _| {
+                geometry.update(cx, |t, cx| {
                     t.rail = bounds[0];
+                    t.resting_cell = cell;
                     let cross = cells
                         .iter()
                         .zip(&enabled)
@@ -639,13 +691,30 @@ impl RenderOnce for Tabs {
                     if slots != t.slots || cross != t.cross {
                         t.cross = cross;
                         t.slots = slots;
-                        w.request_animation_frame();
+                        if let Some(slot) = resting.and_then(|i| t.slots.get(i).copied().flatten())
+                        {
+                            // Seed the next gesture at the measured position,
+                            // even when a press follows the very first frame.
+                            t.motion = Liquid::default();
+                            t.motion.frame(
+                                Target {
+                                    center: slot.start + slot.length * 0.5,
+                                    length: slot.length,
+                                    sideways: 0.,
+                                    held: false,
+                                },
+                                w,
+                                cx,
+                            );
+                        } else {
+                            w.request_animation_frame();
+                        }
                     }
                 });
             })
             .id(self.id)
             .role(Role::TabList)
-            .when(disabled, |d| d.opacity(0.48))
+            .when(self.disabled, |d| d.opacity(0.48))
             .when(!disabled, |d| {
                 d.focusable()
                     .tab_stop(true)
@@ -1104,6 +1173,25 @@ impl Switch {
 #[cfg(test)]
 mod tests {
     use super::{Slot, Track};
+
+    #[test]
+    fn the_first_pixel_of_a_joined_cell_belongs_to_that_cell() {
+        let track = Track {
+            slots: vec![
+                Some(Slot {
+                    start: 4.,
+                    length: 72.,
+                }),
+                Some(Slot {
+                    start: 76.,
+                    length: 72.,
+                }),
+            ],
+            ..Default::default()
+        };
+        assert_eq!(track.index(75.5), Some(0));
+        assert_eq!(track.index(76.), Some(1));
+    }
 
     #[test]
     fn dragging_crosses_gaps_keeps_labels_fixed_and_stops_at_the_ends() {
