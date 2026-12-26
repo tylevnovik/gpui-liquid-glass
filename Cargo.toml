@@ -23,6 +23,10 @@ required-features = ["capture"]
 name = "popup_bounds"
 required-features = ["capture"]
 
+[[example]]
+name = "solid_overlay"
+required-features = ["capture"]
+
 [dependencies]
 anyhow = "1"
 time = "0.3.55"

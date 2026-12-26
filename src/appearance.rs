@@ -400,6 +400,21 @@ mod tests {
         }
     }
     #[::core::prelude::v1::test]
+    fn solid_sheets_are_opaque_over_any_document() {
+        use crate::components::Palette;
+        for dark in [false, true] {
+            let p = Palette::new(dark, false, accessible_accent(None, dark));
+            assert_eq!(p.sheet_fill(), rgb(p.sheet));
+            assert_eq!(
+                rgb(0).blend(p.sheet_fill()),
+                rgb(0xffffff).blend(p.sheet_fill())
+            );
+            let mica = Palette::new(dark, true, accessible_accent(None, dark));
+            assert!(mica.sheet_fill().a < 1.);
+        }
+    }
+
+    #[::core::prelude::v1::test]
     fn readable_across_window_materials() {
         use crate::components::Palette;
         for dark in [false, true] {

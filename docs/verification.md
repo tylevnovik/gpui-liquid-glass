@@ -18,6 +18,10 @@ python -B scripts/test-search.py
 ./scripts/test-starters.ps1
 ```
 
+## Solid surfaces
+
+Run `cargo run --locked --no-default-features --features capture --example solid_overlay` on Windows. A sidebar, toolbar, form panel and document straddle black and white backgrounds in each theme. The two center samples must match each other and the expected sheet color. This checks the fallback used for solid material and disabled transparency. Mica keeps its separate tint.
+
 ## Native checks
 
 Start in the repository root. Use fresh output folders. The file browser check refuses an existing destination, then creates its own synthetic directory inside the new destination.

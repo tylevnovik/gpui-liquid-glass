@@ -235,7 +235,13 @@ impl Palette {
         }
     }
     pub fn sheet_fill(self) -> Rgba {
-        tint(self.sheet, if self.dark { 238 } else { 228 })
+        // Solid also covers the system transparency and high-contrast fallbacks.
+        // A translucent sheet here would expose text behind an overlaid sidebar.
+        if self.glass || self.mica {
+            tint(self.sheet, if self.dark { 238 } else { 228 })
+        } else {
+            rgb(self.sheet)
+        }
     }
     pub fn control(self) -> Rgba {
         if self.dark {
