@@ -34,12 +34,31 @@ impl Driver<'_> {
         self.hit("edit-sheet", 0)?;
         ensure!(self.gallery().panels.level == Some(Medium));
         self.save("example-medium")?;
+        let shortcut = self.at("print-end", 0)?;
+        self.hit("print-end", 0)?;
+        let scroll = self.gallery().panels.print_scroll.clone();
+        ensure!(
+            scroll.offset().y < px(-1.)
+                && (scroll.offset().y + scroll.max_offset().y).abs() < px(1.),
+            "The sheet should have scrolled to the last page"
+        );
+        ensure!(
+            self.at("print-end", 0)? == shortcut,
+            "Header moved with body"
+        );
+        self.save("example-last-page")?;
+        self.hit("print-top", 0)?;
+        ensure!(
+            scroll.offset().y == px(0.),
+            "Options link should return to the top"
+        );
         self.hit("print-copies", 2)?;
         ensure!(
             self.gallery().panels.draft == 1,
             "Stepper in sheet did not respond"
         );
         self.hit("include-notes", 1)?;
+        self.hit("print-end", 0)?;
         let grab = self.at("print", 0)?;
         let top = point(grab.x, px(76.));
         for (event, at) in [
@@ -71,6 +90,10 @@ impl Driver<'_> {
         ensure!(
             self.gallery().panels.level == Some(Medium),
             "Focus was not restored to source"
+        );
+        ensure!(
+            scroll.offset().y == px(0.),
+            "Reopening should reset the draft's scroll"
         );
         self.hit("print-copies", 2)?;
         self.hit("print-head", 2)?;

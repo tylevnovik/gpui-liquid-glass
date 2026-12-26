@@ -8,6 +8,7 @@ pub(super) struct Panels {
     pub level: Option<Detent>,
     pub saved: i64,
     pub draft: i64,
+    pub print_scroll: ScrollHandle,
     pub private: bool,
     pub share_private: bool,
 }
@@ -90,6 +91,7 @@ impl Gallery {
             "Edit print options",
             cx.listener(|g, _, _, cx| {
                 let s = &mut g.panels;
+                s.print_scroll.set_offset(Default::default());
                 s.draft = s.saved;
                 s.share_private = s.private;
                 s.level = Some(Detent::Medium);
@@ -155,6 +157,33 @@ impl Gallery {
                     ),
             )
             .child(ListSection::new("Preview").inset(54.).children(previews));
+        let jump = ActionButton::new(
+            "show-index",
+            "Last page",
+            cx.listener(|g, _, _, cx| {
+                let handle = &g.panels.print_scroll;
+                handle.set_offset(point(px(0.), -handle.max_offset().y));
+                cx.notify();
+            }),
+        )
+        .small()
+        .icon(Icon::ArrowDown);
+        let top = ActionButton::new(
+            "show-options",
+            "Options",
+            cx.listener(|g, _, _, cx| {
+                g.panels.print_scroll.set_offset(Default::default());
+                cx.notify();
+            }),
+        )
+        .small()
+        .icon(Icon::ArrowUp);
+        let shortcuts = row()
+            .w_full()
+            .gap(px(8.))
+            .child(text("Coastal journal", 13., p.muted).flex_1().truncate())
+            .child(probe("print-top", top))
+            .child(probe("print-end", jump));
         let sheet = Sheet::new(
             "print",
             "Print options",
@@ -165,7 +194,9 @@ impl Gallery {
                 cx.notify();
             }),
         )
-        .medium_height(342.)
+        .medium_height(398.)
+        .fixed_header(shortcuts)
+        .track_scroll(&s.print_scroll)
         .trailing(close);
         f.card()
             .items_center()
