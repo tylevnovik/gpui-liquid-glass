@@ -2,7 +2,7 @@
 
 用 Rust 和 GPUI 为 Windows 原生应用实现的一套液态玻璃设计系统。灵感来自 Apple Liquid Glass，光学模型、控件和弹簧参数由本项目独立实现。
 
-[English](README.md) · [Windows x64 便携包 · v0.3.0](https://github.com/tylevnovik/gpui-liquid-glass/releases/download/v0.3.0/gpui-liquid-glass-v0.3.0-windows-x86_64.zip) · [59 页交互示例](docs/uikit.md) · [Agent 开发指南](docs/agent.zh-CN.md) · [性能实测](docs/performance.md)
+[English](README.md) · [Windows x64 便携包 · v0.3.1](https://github.com/tylevnovik/gpui-liquid-glass/releases/download/v0.3.1/gpui-liquid-glass-v0.3.1-windows-x86_64.zip) · [59 页交互示例](docs/uikit.md) · [Agent 开发指南](docs/agent.zh-CN.md) · [性能实测](docs/performance.md)
 
 <a href="https://github.com/tylevnovik/gpui-liquid-glass/releases/download/v0.3.0/GPUI-Liquid-Glass-ZH-1080p60.mp4">
   <picture>
@@ -17,7 +17,7 @@
 
 ## 直接运行
 
-[下载 v0.3.0 ZIP](https://github.com/tylevnovik/gpui-liquid-glass/releases/download/v0.3.0/gpui-liquid-glass-v0.3.0-windows-x86_64.zip)，用 [SHA-256 文件](https://github.com/tylevnovik/gpui-liquid-glass/releases/download/v0.3.0/gpui-liquid-glass-v0.3.0-windows-x86_64.zip.sha256)核对压缩包，解压后直接运行。程序未做 Windows 代码签名，无需安装 Rust、登录账号或配置后端。
+[下载 v0.3.1 ZIP](https://github.com/tylevnovik/gpui-liquid-glass/releases/download/v0.3.1/gpui-liquid-glass-v0.3.1-windows-x86_64.zip)，用 [SHA-256 文件](https://github.com/tylevnovik/gpui-liquid-glass/releases/download/v0.3.1/gpui-liquid-glass-v0.3.1-windows-x86_64.zip.sha256)核对压缩包，解压后直接运行。程序未做 Windows 代码签名，无需安装 Rust、登录账号或配置后端。
 
 | 程序 | 可以体验什么 |
 | --- | --- |
@@ -76,7 +76,7 @@ cargo run --locked --example ranked_bars
 
 ### 交给 Agent 做一个页面
 
-按最难的交互选模板。跨筛选合计、按日期排程和冲突替换用 [planner](examples/planner/main.rs)，独立收藏和阅读用 [workspace](examples/workspace/main.rs)，草稿、预览和确认放弃用 [settings](examples/settings/main.rs)。省略模板参数会生成最小的 quick 示例。四种模板和生成器随 v0.3.0 源码提供，便携包里有 Playground 和四个编译好的演示程序。[中文任务指南](docs/agent.zh-CN.md) · [可编译的验收示例](docs/acceptance.md)
+按最难的交互选模板。跨筛选合计、按日期排程和冲突替换用 [planner](examples/planner/main.rs)，独立收藏和阅读用 [workspace](examples/workspace/main.rs)，草稿、预览和确认放弃用 [settings](examples/settings/main.rs)。省略模板参数会生成最小的 quick 示例。四种模板和生成器随 v0.3.1 源码提供，便携包里有 Playground 和四个编译好的演示程序。[中文任务指南](docs/agent.zh-CN.md) · [可编译的验收示例](docs/acceptance.md)
 
 ![设计周双日排程，已选场次和时长在筛选后仍然可见](docs/media/planner.png)
 

@@ -1,4 +1,4 @@
-GPUI Liquid Glass 0.3.0  |  Windows x64
+GPUI Liquid Glass 0.3.1  |  Windows x64
 
 Extract the entire ZIP. No Rust installation, account or server is required.
 Start with glass-playground.exe. Its three views share one native window.

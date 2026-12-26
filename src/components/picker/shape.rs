@@ -20,6 +20,8 @@ pub(super) struct Plan {
     /// Vertical distance from the top of the *open* menu to the trigger centre.
     pub pivot: f32,
     pub flip: bool,
+    /// Space for the upper and lower glass rims, measured from the trigger edges.
+    room: Option<(f32, f32)>,
 }
 
 impl Plan {
@@ -52,10 +54,15 @@ impl Plan {
                     0.
                 },
                 flip,
+                room: None,
             };
         }
         // A toolbar control already sits above the document. Keep its
         // top edge fixed as its grouped list extends down from the icon.
+        let room = Some((
+            f32::from(anchor.top()) - top,
+            bottom - f32::from(anchor.bottom()),
+        ));
         let rim = PAD + row_height * 0.5;
         if center < top_inset || center - top < rim {
             let rows = rows_in(bottom - f32::from(anchor.top()) - 2. * PAD).clamp(1, n);
@@ -68,6 +75,7 @@ impl Plan {
                 rows,
                 pivot: f32::from(anchor.size.height) * 0.5,
                 flip: false,
+                room,
             };
         }
         let above = rows_in(center - top - rim);
@@ -96,6 +104,7 @@ impl Plan {
                 .max(center + rows as f32 * row_height + 2. * PAD - bottom)
                 .min(center - top),
             flip: false,
+            room,
         }
     }
 
@@ -187,12 +196,30 @@ impl Shape {
         let w = f32::from(button.width);
         let h = f32::from(button.height);
         let delta = plan.height() - h;
-        let growth = travel(f.height, delta, if f.height < 0. { 1.8 } else { 10. });
         let drawn = w + travel(f.width, width - w, if f.width < 0. { 2.2 } else { 10. });
         // In solid mode the menu is next to the source, so its pivot lies
         // at either extreme. In glass mode it goes through the button.
         let pivot = plan.pivot.clamp(0.5 * h, plan.height() - 0.5 * h);
-        let up = growth * (pivot - 0.5 * h) / delta.max(1.);
+        let rise = pivot - 0.5 * h;
+        // If an overshooting rim hits the window, GPUI moves the entire popup.
+        // Compress only the constrained rim and keep the selection on its pivot.
+        let (growth, up) = if f.height > 1.
+            && let Some((above, below)) = plan.room
+        {
+            let edge = |distance: f32, room: f32| {
+                let limit = (10. * distance / delta.max(1.)).min(room - distance);
+                if limit > 0. {
+                    travel(f.height, distance, limit)
+                } else {
+                    distance
+                }
+            };
+            let up = edge(rise, above);
+            (up + edge(delta - rise, below), up)
+        } else {
+            let growth = travel(f.height, delta, if f.height < 0. { 1.8 } else { 10. });
+            (growth, growth * rise / delta.max(1.))
+        };
         let settled = smooth((h + growth - plan.height() + 6.) / 6.);
         Self {
             row_height: plan.row_height,
@@ -364,6 +391,49 @@ mod tests {
                     assert_eq!((s.width, s.height, s.list_top), (242., plan.height(), PAD));
                     for row in 0..plan.rows {
                         assert_eq!(s.row_alpha(row as f32 * ROW), 1.);
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn spring_overshoot_keeps_a_fitting_row_anchored_near_both_window_edges() {
+        let row = 52. / 1.75;
+        for height in [720., 800.] {
+            let button = Bounds::new(
+                point(px(120.), px(0.5 * height - 27. / 1.75)),
+                size(px(112.), px(54. / 1.75)),
+            );
+            for selected in [0, 35, 54] {
+                let plan = Plan::fit(button, height, 55, selected, 0., true, row);
+                let offset = (selected - plan.first) as f32 * row;
+                for t in [0., 0.5, 1., 1.02, 1.07, 1.15] {
+                    let shape = Shape::new(
+                        button.size,
+                        212.,
+                        plan,
+                        Frame {
+                            height: t,
+                            width: t,
+                            ..Default::default()
+                        },
+                    );
+                    let top = f32::from(button.top()) - shape.source_top;
+                    let bottom = top + shape.height;
+                    assert!(
+                        top >= MARGIN - 0.001 && bottom <= height - MARGIN + 0.001,
+                        "selection {selected}, height {height}, progress {t}: {top}..{bottom}"
+                    );
+                    let center = top + shape.list_top + offset + 0.5 * row;
+                    assert!((center - height * 0.5).abs() < 0.001);
+                    if t > 1. {
+                        assert!(shape.height > plan.height());
+                        if height == 800. {
+                            let h = f32::from(button.size.height);
+                            let unbounded = h + travel(t, plan.height() - h, 10.);
+                            assert!((shape.height - unbounded).abs() < 0.001);
+                        }
                     }
                 }
             }

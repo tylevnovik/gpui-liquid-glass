@@ -2,7 +2,7 @@
 
 **An Apple Liquid Glass–inspired design system for native Windows applications, built with Rust and GPUI.**
 
-[简体中文](README.zh-CN.md) · [Windows x64 · v0.3.0](https://github.com/tylevnovik/gpui-liquid-glass/releases/download/v0.3.0/gpui-liquid-glass-v0.3.0-windows-x86_64.zip) · [Run the Playground](#run-the-playground) · [Build an app](docs/integration.md) · [59 interactive examples](docs/uikit.md) · [Agent guide](docs/agent.md) · [Frame costs](docs/performance.md)
+[简体中文](README.zh-CN.md) · [Windows x64 · v0.3.1](https://github.com/tylevnovik/gpui-liquid-glass/releases/download/v0.3.1/gpui-liquid-glass-v0.3.1-windows-x86_64.zip) · [Run the Playground](#run-the-playground) · [Build an app](docs/integration.md) · [59 interactive examples](docs/uikit.md) · [Agent guide](docs/agent.md) · [Frame costs](docs/performance.md)
 
 <a href="https://github.com/tylevnovik/gpui-liquid-glass/releases/download/v0.3.0/GPUI-Liquid-Glass-EN-1080p60.mp4">
   <picture>
@@ -19,7 +19,7 @@ This is an independent implementation for Windows. It uses its own shaders and s
 
 ## Run the Playground
 
-**Portable build · v0.3.0** · [Download the ZIP](https://github.com/tylevnovik/gpui-liquid-glass/releases/download/v0.3.0/gpui-liquid-glass-v0.3.0-windows-x86_64.zip) and compare its [SHA-256](https://github.com/tylevnovik/gpui-liquid-glass/releases/download/v0.3.0/gpui-liquid-glass-v0.3.0-windows-x86_64.zip.sha256). Extract the folder and open `glass-playground.exe`. The same folder contains `files.exe`, `receipt_scanner.exe`, `ranked_bars.exe` and `quick_start.exe`. The portable executables are unsigned. No Rust installation or account is required.
+**Portable build · v0.3.1** · [Download the ZIP](https://github.com/tylevnovik/gpui-liquid-glass/releases/download/v0.3.1/gpui-liquid-glass-v0.3.1-windows-x86_64.zip) and compare its [SHA-256](https://github.com/tylevnovik/gpui-liquid-glass/releases/download/v0.3.1/gpui-liquid-glass-v0.3.1-windows-x86_64.zip.sha256). Extract the folder and open `glass-playground.exe`. The same folder contains `files.exe`, `receipt_scanner.exe`, `ranked_bars.exe` and `quick_start.exe`. The portable executables are unsigned. No Rust installation or account is required.
 
 **From source** · Use Windows x64, Rust stable for MSVC, Visual Studio C++ Build Tools and a Windows SDK with `fxc.exe`. Run these commands from PowerShell.
 
@@ -57,7 +57,7 @@ The app respects Windows animation and transparency settings by default. If the 
 
 ## Build something with it
 
-Choose a source example by the hardest interaction. The [schedule](examples/planner/main.rs) handles conflicting selections and totals across filters. The [reader](examples/workspace/main.rs) supports independent favorites and a compact back path. The [editor](examples/settings/main.rs) separates live drafts from applied values. All three include state tests and native replays. See the [task guide](docs/agent.md) and [tested acceptance example](docs/acceptance.md). The v0.3.0 source checkout contains all four templates and the generator.
+Choose a source example by the hardest interaction. The [schedule](examples/planner/main.rs) handles conflicting selections and totals across filters. The [reader](examples/workspace/main.rs) supports independent favorites and a compact back path. The [editor](examples/settings/main.rs) separates live drafts from applied values. All three include state tests and native replays. See the [task guide](docs/agent.md) and [tested acceptance example](docs/acceptance.md). The v0.3.1 source checkout contains all four templates and the generator.
 
 ![A two-day program with an independent selection total and a session detail](docs/media/planner.png)
 
