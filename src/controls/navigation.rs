@@ -1,6 +1,8 @@
 //! Navigation switches destinations. Toolbars dispatch commands. The same
 //! tab gesture and lens implementation drives icons, labels and badges.
 use super::*;
+mod compact_path;
+pub use compact_path::CompactPath;
 mod minimized;
 use crate::surfaces::metrics::{SEGMENT_INSET, TAB_INSET};
 use crate::{Choice, action_menu};

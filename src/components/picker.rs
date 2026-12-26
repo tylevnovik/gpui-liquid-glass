@@ -262,6 +262,7 @@ type Change<A> = Rc<dyn Fn(&A, &mut Window, &mut App)>;
 pub struct Button<A: Clone + 'static> {
     id: SharedString,
     kind: Style,
+    command_icon: Option<Glyph>,
     #[cfg(feature = "capture")]
     probe: Option<SharedString>,
     caption: String,
@@ -295,6 +296,12 @@ impl<A: Clone + 'static> Button<A> {
         self.kind = style;
         self
     }
+    /// Use a 30-pixel trigger for an action menu. The caption remains the
+    /// accessible name and hover tooltip. Value pickers keep their text.
+    pub fn command_icon(mut self, icon: Glyph) -> Self {
+        self.command_icon = Some(icon);
+        self
+    }
     /// Reserve space for a custom in-window title bar. The default is zero.
     /// A picker inside that bar can still grow downward from its own edge.
     pub fn top_inset(mut self, height: f32) -> Self {
@@ -319,6 +326,7 @@ impl<A: Clone + 'static> Button<A> {
         Self {
             id: id.into(),
             kind: Style::Start,
+            command_icon: None,
             opening: None,
             #[cfg(feature = "capture")]
             probe: None,
@@ -858,6 +866,13 @@ impl<A: Clone + 'static> Button<A> {
     }
 
     fn face(&self, p: Palette, disabled: bool, hide_value: bool) -> Div {
+        if let Some(glyph) = self.command_icon.filter(|_| self.kind == Style::Commands) {
+            return row().size(px(30.)).justify_center().child(icon(
+                glyph,
+                17.,
+                if disabled { p.faint } else { p.ink },
+            ));
+        }
         if self.kind == Style::Appearance {
             return row()
                 .size(px(30.))
@@ -990,6 +1005,13 @@ impl<A: Clone + 'static> RenderOnce for Button<A> {
             .relative()
             .flex_shrink_0()
             .rounded(p.radius(5., 16.))
+            .when(
+                self.kind == Style::Commands && self.command_icon.is_some() && !open,
+                |d| {
+                    let label = self.caption.clone();
+                    d.tooltip(move |w, cx| Tooltip::new(label.clone()).build(w, cx))
+                },
+            )
             .when(self.kind == Style::Appearance && !open, |d| {
                 d.tooltip(|w, cx| Tooltip::new(Labels::get(cx).appearance).build(w, cx))
             })

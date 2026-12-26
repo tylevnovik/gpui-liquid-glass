@@ -35,7 +35,7 @@ catalog! {
     Segments, "Segmented controls", BetweenHorizontalStart, "Controls", "segments tabs text icons locked disabled uisegmentedcontrol tabs::segments tabs::icon_labels tabs::labels 日期切换 切换日期 分段选择 分段控件 分段按钮 切换选项 分段留白 滑块留白 选中块 tabs::in_toolbar", "Slide between time periods. Press Esc before releasing to keep the current period. Try the icon segments, then lock both groups.";
     Switches, "Sliders & switches", ToggleRight, "Controls", "knob volume mute slider switch toggle uiswitch uislider 开关 滑块 滑杆 拖动 音量", "Drag to change the level. Press Esc during the drag to restore it. Mute keeps the previous level. No audio is played.";
     Tabs, "Tab bar", PanelBottom, "Navigation", "badges destinations tab tabs navigation icon labels uitabbar uitabbaritem uitabbarcontroller tabitem 标签栏 导航标签 页签 选项卡 徽标", "Drag the selected tab to another destination. Try the compact inline layout and clear the badge.";
-    Bars, "Navigation & tools", PanelTop, "Navigation", "toolbar item groups path control navigation bar title breadcrumb uibaritem uibarbuttonitem uibarbuttonitemgroup uibarbuttonitemvisibilitypriority uitoolbar uinavigationbar uinavigationitem uinavigationcontroller baraction path_control 工具栏 导航栏 面包屑 路径 返回", "Open a folder. Use Back or the path to return. Narrow the toolbar. Share stays visible while other commands move into More.";
+    Bars, "Navigation & tools", PanelTop, "Navigation", "toolbar item groups path control navigation bar title breadcrumb uibaritem uibarbuttonitem uibarbuttonitemgroup uibarbuttonitemvisibilitypriority uitoolbar uinavigationbar uinavigationitem uinavigationcontroller baraction path_control compactpath collapsed ancestors 紧凑路径 工具栏 导航栏 面包屑 路径 返回", "Open a folder. Use Back or the path to return. Narrow the toolbar. Earlier destinations move under the ellipsis and Share stays visible.";
     Pages, "Page control", GalleryHorizontal, "Navigation", "carousel dots paging pages scrubbing uipagecontrol uipageviewcontroller pagechange 轮播 分页指示器 圆点", "Drag across the dots to preview a collection. Move outside and release to abandon the preview.";
     Image, "Image view", Image, "Navigation", "image zoom fit cover pan preview pinch photo well uiimageview uipinchgesturerecognizer 看图 图片预览 缩放 平移 图像 图片圆角", "Double-click to zoom. Drag the enlarged artwork, use + or − to adjust, and press Esc to fit.";
     Scrolling, "Scrolling tab bar", PanelBottom, "Navigation", "uiscrollview uiscrolledgeeffect hard soft fade blur accessory uitabbarcontroller minimize down compact expand tabs bottom bar uibarminimization uitabaccessory 滚动 边缘渐隐 底栏 收起", "Scroll down to minimize the tab bar. Scroll up or tap the remaining tab to expand it. Advance the itinerary in either layout.";
@@ -249,7 +249,9 @@ ActivityIndicator::new().size(24.)"#
     TabItem::new(Icon::Inbox, "Inbox", 1).badge("2"),
 ], self.active).build(p, cx.listener(Self::open_section))"#
                 .into(),
-            Self::Bars => r#"let tools = Toolbar::new("tools", actions)
+            Self::Bars => r#"let path = CompactPath::new("folders", destinations)
+    .track_scroll(&self.scroll).build(p, available, cx.listener(Self::go));
+let tools = Toolbar::new("tools", actions)
     .track_scroll(&self.scroll).build(p, available, cx.listener(Self::run));
 NavigationBar::new(title).leading(back)
     .trailing(tools).collapse(progress).build(p)"#

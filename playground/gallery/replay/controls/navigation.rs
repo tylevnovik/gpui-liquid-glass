@@ -30,6 +30,23 @@ impl Driver<'_> {
         self.save("example-overflow")?;
         self.hit("sheet-options", 2)?;
         ensure!(self.gallery().navigation_demo.command == Some("Pin"));
+        for _ in 0..3 {
+            self.hit("next-folder", 0)?;
+        }
+        let row = self.rect("next-folder", 0)?;
+        self.hit("folders-ancestors", 0)?;
+        self.save("example-compact-path")?;
+        self.key("escape")?;
+        self.settle();
+        ensure!(self.gallery().navigation_demo.depth == 3 && row == self.rect("next-folder", 0)?);
+        self.hit("folders-ancestors", 0)?;
+        self.key("down")?;
+        self.key("enter")?;
+        self.settle();
+        ensure!(self.gallery().navigation_demo.depth == 1);
+        self.hit("short-toolbar", 0)?;
+        self.hit("folders", 0)?;
+        ensure!(self.gallery().navigation_demo.depth == 0);
         Ok(())
     }
     pub(super) fn check_pages(&mut self) -> Result<()> {
