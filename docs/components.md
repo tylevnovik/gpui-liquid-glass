@@ -76,6 +76,14 @@ Use one `ScrollHandle` for the reading surface and its attachments. Share it wit
 
 ## Switch input sources and accept files
 
+For one editable path keep an `InputState` and render a `PathField`. Pass localized editor and button labels. The button and F4 send `PathFieldEvent::Browse`. Use a custom chooser as in [Document picker](../playground/gallery/imports.rs), or await `DocumentPicker::folders().open(cx)` and set the input only after a successful selection. A single drop sends `Dropped(PathBuf)` unchanged. `Multiple(count)` lets the view explain why a draft was preserved. The field performs no filesystem access. Validate type and permissions in the host, and pair `.invalid(true)` with a message. `.disabled(true)` suspends editing, shortcuts, browsing and drops.
+
+```rust
+PathField::new("output", "Output folder", "Browse", &self.path, cx.listener(Self::edit_path))
+    .disabled(self.busy)
+    .invalid(self.error.is_some())
+```
+
 The [Receipt Scanner view](../examples/receipt_scanner/view.rs) gives the rail a bounded parent and keeps exactly one item selected. Each cell retains its accessible label even when the text truncates. Arrow keys, Home, End and pointer drags use the same selection logic as `Tabs::labels`.
 
 ```rust

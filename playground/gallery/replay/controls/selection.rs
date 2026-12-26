@@ -263,6 +263,30 @@ impl Driver<'_> {
         Ok(())
     }
     pub(super) fn check_documents(&mut self) -> Result<()> {
+        self.hit("example-path", 0)?;
+        self.key("f4")?;
+        self.settle();
+        ensure!(
+            self.gallery().chooser.recent,
+            "F4 did not reach the path field"
+        );
+        self.hit("recent-close", 0)?;
+        ensure!(
+            !self.gallery().chooser.recent
+                && self.gallery().draft_path.read(self.cx).value().is_empty()
+        );
+        self.hit("example-path", 1)?;
+        self.hit("recent-pick", 0)?;
+        ensure!(self.gallery().draft_path.read(self.cx).value() == r"D:\Projects");
+        self.save("example-editable-path")?;
+        self.hit("lock-path", 1)?;
+        self.hit("example-path", 1)?;
+        ensure!(self.gallery().chooser.locked && !self.gallery().chooser.recent);
+        self.hit("reset-example", 0)?;
+        ensure!(
+            self.gallery().draft_path.read(self.cx).value().is_empty()
+                && !self.gallery().chooser.locked
+        );
         self.hit("doc-many", 1)?;
         self.hit("doc-mode", 1)?;
         ensure!(self.gallery().chooser.multiple && self.gallery().chooser.mode == 1);

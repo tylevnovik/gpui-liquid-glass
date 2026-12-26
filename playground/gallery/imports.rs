@@ -1,6 +1,9 @@
 use super::browser::{ART, landscape};
 use super::*;
-use glass::{ActionButton, ButtonStyle, CollectionItem, DocumentPicker, ImagePicker};
+use glass::{
+    ActionButton, ButtonStyle, CollectionItem, DocumentPicker, ImagePicker, PathField,
+    PathFieldEvent,
+};
 
 #[derive(Default)]
 pub(super) struct Chooser {
@@ -9,6 +12,9 @@ pub(super) struct Chooser {
     pub empty: bool,
     pub mode: usize,
     pub multiple: bool,
+    pub locked: bool,
+    pub recent: bool,
+    pub invalid: bool,
     busy: bool,
     status: Option<String>,
 }
@@ -130,6 +136,20 @@ impl Gallery {
         })
         .detach()
     }
+    fn edit_path(&mut self, event: &PathFieldEvent, w: &mut Window, cx: &mut Context<Self>) {
+        match event {
+            PathFieldEvent::Browse => self.chooser.recent = !self.chooser.recent,
+            PathFieldEvent::Multiple(_) => self.chooser.invalid = true,
+            PathFieldEvent::Dropped(path) => {
+                self.chooser.recent = false;
+                self.chooser.invalid = false;
+                self.draft_path.update(cx, |field, cx| {
+                    field.set_value(path.to_string_lossy().into_owned(), w, cx)
+                });
+            }
+        }
+        cx.notify();
+    }
     pub(super) fn document_demo(&self, p: Palette, cx: &Context<Self>) -> Div {
         let f = Form::new(p);
         let s = &self.chooser;
@@ -165,7 +185,71 @@ impl Gallery {
         .busy(s.busy);
         let status = s.status.as_deref().unwrap_or("No selection");
         let glyph = [Icon::FileText, Icon::Folders, Icon::Save][s.mode];
+        let field = PathField::new(
+            "example-path",
+            "Working folder",
+            "Recent folders",
+            &self.draft_path,
+            cx.listener(Self::edit_path),
+        )
+        .disabled(s.locked)
+        .invalid(s.invalid);
+        let lock = Switch::new(
+            "lock-path",
+            "Disable field",
+            s.locked,
+            cx.listener(|g, _, _, cx| {
+                g.chooser.locked = !g.chooser.locked;
+                g.chooser.recent = false;
+                cx.notify()
+            }),
+        );
+        let recent = if s.recent {
+            row()
+                .gap(px(8.))
+                .child(probe(
+                    "recent-pick",
+                    ActionButton::new(
+                        "recent-use",
+                        "Projects",
+                        cx.listener(|g, _, w, cx| {
+                            g.edit_path(&PathFieldEvent::Dropped(r"D:\Projects".into()), w, cx)
+                        }),
+                    )
+                    .small(),
+                ))
+                .child(probe(
+                    "recent-close",
+                    ActionButton::new(
+                        "recent-cancel",
+                        "Cancel",
+                        cx.listener(|g, _, _, cx| {
+                            g.chooser.recent = false;
+                            cx.notify()
+                        }),
+                    )
+                    .style(ButtonStyle::Gray)
+                    .small(),
+                ))
+        } else {
+            row().h(px(30.)).child(if s.invalid {
+                glass::field_message(p, "Drop one path at a time", true)
+            } else {
+                f.hint("F4 shows a sample folder. No files are opened.")
+            })
+        };
         f.stack()
+            .child(
+                f.card()
+                    .child(
+                        row()
+                            .child(bold("Editable path", 16., p.ink))
+                            .child(gap())
+                            .child(lock),
+                    )
+                    .child(field)
+                    .child(recent),
+            )
             .child(
                 f.card()
                     .child(
@@ -174,19 +258,14 @@ impl Gallery {
                             .child(gap())
                             .child(modes),
                     )
-                    .when(s.mode != 2, |d| d.child(row().child(gap()).child(many))),
-            )
-            .child(
-                f.card().child(
-                    col()
-                        .items_center()
-                        .justify_center()
-                        .gap(px(18.))
-                        .min_h(px(222.))
-                        .child(icon(glyph, 54., p.blue))
-                        .child(f.hint(status.to_owned()))
-                        .child(launch),
-                ),
+                    .when(s.mode != 2, |d| d.child(row().child(gap()).child(many)))
+                    .child(
+                        row()
+                            .gap(px(10.))
+                            .child(icon(glyph, 22., p.blue))
+                            .child(f.hint(status.to_owned()).flex_1())
+                            .child(launch),
+                    ),
             )
     }
 }

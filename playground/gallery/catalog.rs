@@ -44,7 +44,7 @@ catalog! {
     Colors, "Color wells", Palette, "Pickers", "colors colour picker spectrum grid rgb opacity drag drop uicolorwell uicolorpickerviewcontroller uicolorpicker 颜色 取色器 色板 拾色器 颜色选择器 悬停错位 色块跳动 调色板", "Click either color well to mix a gradient. Drag one color onto the other to match them.";
     Fonts, "Font picker", Type, "Pickers", "type typography search family system text size font picker uifontpickerviewcontroller uifontdescriptor fontfamilies 字体 字体选择", "Open the family menu and type part of a name. Press ↑ or ↓ to preview a match, then Enter. Try local fonts or change the size.";
     Photos, "Image picker", Image, "Pickers", "uiimagepickercontroller photo library thumbnails photos gallery album phpickerviewcontroller 图片选择 相册 选图", "Choose a cover. Change the selection, then press Escape to keep the previous cover or Choose to apply the new one.";
-    Documents, "Document picker", FolderOpen, "Pickers", "uidocumentpickerviewcontroller file open save folder browse select multiple 文件选择 文档选择 打开文件", "Try the system dialog. This demo keeps only the number of paths. Choosing a destination never creates a file.";
+    Documents, "Document picker", FolderOpen, "Pickers", "uidocumentpickerviewcontroller pathfield editable path file open save folder browse select multiple 文件选择 文档选择 打开文件 路径输入 目录选择", "Edit a path or drop one item. The separate system dialog reports a count. Neither example creates a file.";
     Picker, "Pop-up & popover", ChevronDown, "Pickers", "picker pop up button annotated choice hints metric p99 百分位 指标 nspopupbutton uibutton uimenu uiaction uipopoverpresentationcontroller progressview::meter 下拉选择 选择器 弹出框 气泡 浮层", "Choose a metric. Each abbreviation has a Chinese explanation. Open How to read this for details, or hide one reading.";
     Search, "Search & tokens", Search, "Text & input", "uisearchbar field search search_field searchbar ctrl+f clear search chips filters scope cancel uisearchtextfield uisearchcontroller uisearchtoken 搜索 多条件搜索 搜索框 清空搜索 搜索栏 搜索词 筛选 标签筛选", "Filter the collection by name, scope and tags. With an empty query, Backspace removes the last tag.";
     Fields, "Text fields", TextCursorInput, "Text & input", "account password secure sign in username textarea text view validation edit uitextfield uitextview text_field text_view credential_fields 文本框 输入框 密码 凭证 多行文本", "Use sample text only. Try an empty title, edit multiple lines and toggle the sample password. Nothing is sent.";
@@ -359,8 +359,9 @@ FormattingBar::new("format", &self.content, range, cx.listener(Self::apply))
             Self::Photos => r#"ImagePicker::new("photos", "Cover", open, thumbnails,
     cx.listener(Self::commit)).selected(&self.cover)"#
                 .into(),
-            Self::Documents => r#"// In a click handler. Await the task before updating the view.
-let request = DocumentPicker::files().multiple(true).open(cx);"#
+            Self::Documents => r#"PathField::new("path", "Folder", "Browse", &self.input, cx.listener(Self::edit_path))
+// On PathFieldEvent::Browse, show recent paths or await a system dialog:
+let request = DocumentPicker::folders().open(cx);"#
                 .into(),
             Self::Paste => r#"PasteControl::new("paste", "Paste", move |item, w, cx| {
     if let Some(data) = item.and_then(DropContent::from_clipboard) {
@@ -744,6 +745,7 @@ impl Gallery {
             }
             Demo::Documents => {
                 self.chooser = Default::default();
+                self.draft_path.update(cx, |f, cx| f.set_value("", w, cx));
             }
             Demo::Paste => {
                 self.paste = Default::default();
