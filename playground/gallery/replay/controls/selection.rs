@@ -1,6 +1,42 @@
 use super::*;
 
 impl Driver<'_> {
+    // A panel must not cover its own trigger or switch sides as the arrow emerges.
+    pub(crate) fn open_panel(&mut self, id: &str) -> Result<()> {
+        let button = format!("{id}-trigger");
+        let trigger = self.rect(&button, 0)?;
+        let name = format!("{id}-panel");
+        self.cx
+            .global_mut::<glass::capture::Preview>()
+            .rects
+            .remove(&name);
+        self.click(trigger.center());
+        let mut above = None;
+        for dt in [0.008, 0.03, 0.06, 0.1, 0.3] {
+            self.draw(dt);
+            let panel = self.rect(&name, 0)?;
+            let upward = panel.center().y < trigger.center().y;
+            let gap = if upward {
+                trigger.top() - panel.bottom()
+            } else {
+                panel.top() - trigger.bottom()
+            };
+            let current = self.rect(&button, 0)?;
+            ensure!(
+                trigger == current && upward == *above.get_or_insert(upward),
+                "{id} moved or switched sides while opening, {trigger:?} -> {current:?} with panel {panel:?} and initial side {above:?}"
+            );
+            ensure!(
+                gap >= px(-0.5)
+                    && panel.top() >= px(0.)
+                    && panel.bottom() <= self.w.viewport_size().height,
+                "{id} panel {panel:?} overlaps its trigger {trigger:?} or leaves the viewport"
+            );
+        }
+        self.settle();
+        Ok(())
+    }
+
     pub(super) fn check_calendar(&mut self) -> Result<()> {
         self.hit("month-week-4", 1)?;
         ensure!(self.gallery().dates.day.day() == 29);
@@ -29,7 +65,7 @@ impl Driver<'_> {
         Ok(())
     }
     pub(super) fn check_wheels(&mut self) -> Result<()> {
-        self.hit("date", 0)?;
+        self.open_panel("date")?;
         self.save("example-compact-date")?;
         self.hit("date-week-4", 2)?;
         ensure!(self.gallery().dates.date.day() == 29);
@@ -51,6 +87,38 @@ impl Driver<'_> {
             "Wheel must settle on next hour"
         );
         self.hit("precision", 0)?;
+        self.key("end")?;
+        ensure!(self.gallery().dates.interval == 3);
+        // Interrupt the End transition before settling. The initial row is
+        // still under the pointer unless reduced motion snapped to the end.
+        let at = self.at("precision", 0)?;
+        let visible = if self.cx.reduce_motion() { 3 } else { 1 };
+        let before = self.at("precision-cells", visible)?;
+        ensure!((before.y - at.y).abs() < px(18.));
+        self.dispatch(Pointer::Down, at);
+        self.draw(0.016);
+        ensure!(
+            self.at("precision-cells", visible)? == before,
+            "Taking hold of a moving wheel changed its position"
+        );
+        self.dispatch(Pointer::Up, at);
+        self.settle();
+        ensure!(
+            self.gallery().dates.interval == visible,
+            "A tap selected the destination instead of the visible interval"
+        );
+        let moved = at + point(px(0.), px(36.));
+        self.dispatch(Pointer::Down, at);
+        self.draw(0.02);
+        self.dispatch(Pointer::Drag, moved);
+        self.draw(0.02);
+        self.key("escape")?;
+        self.dispatch(Pointer::Up, moved);
+        self.settle();
+        ensure!(
+            self.gallery().dates.interval == visible,
+            "Wheel cancellation"
+        );
         self.key("end")?;
         self.hit("military", 0)?;
         ensure!(self.gallery().dates.interval == 3 && self.gallery().dates.military);
@@ -108,7 +176,7 @@ impl Driver<'_> {
         Ok(())
     }
     pub(super) fn check_fonts(&mut self) -> Result<()> {
-        self.hit("font-picker", 0)?;
+        self.open_panel("font-picker")?;
         self.save("example-open-font")?;
         ensure!(
             self.gallery()
@@ -161,7 +229,7 @@ impl Driver<'_> {
         self.hit("latency-picker", 0)?;
         self.hit("sheet-options", 1)?;
         ensure!(self.gallery().selection.metric == 1 && before == self.rect("latency-bars", 0)?);
-        self.hit("latency-help", 0)?;
+        self.open_panel("latency-help")?;
         ensure!(self.gallery().selection.notes);
         self.save("example-popover")?;
         self.key("escape")?;

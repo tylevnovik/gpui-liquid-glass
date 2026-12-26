@@ -82,6 +82,16 @@ fn next_enabled<T>(entries: &[MenuCommand<T>], from: usize, backwards: bool) -> 
         .find(|&i| entries[i].enabled())
 }
 
+// Opening a level, disabling a command or shortening its list can put the
+// first usable item off screen. Only request a reveal when the target changes:
+// a normal repaint must leave a user's wheel position alone.
+fn repair_selection<T>(entries: &[MenuCommand<T>], hot: &mut usize) -> Option<usize> {
+    let from = (*hot).min(entries.len().saturating_sub(1));
+    let next = next_enabled(entries, from, false);
+    let previous = std::mem::replace(hot, next.unwrap_or_default());
+    next.filter(|&i| i != previous)
+}
+
 fn level<'a, T>(
     mut items: &'a [MenuCommand<T>],
     path: &[usize],
@@ -231,7 +241,10 @@ impl State {
             "end" => self.hot = next_enabled(entries, n - 1, true).unwrap_or(before),
             "left" | "escape" if !self.path.is_empty() => self.back(cx),
             "escape" => self.close(w, cx),
-            "right" if matches!(entries[self.hot].target, Target::Submenu(_)) => {
+            "right"
+                if entries[self.hot].enabled()
+                    && matches!(entries[self.hot].target, Target::Submenu(_)) =>
+            {
                 self.apply(self.hot, &entries[self.hot], run, w, cx)
             }
             "left" | "right" if self.path.is_empty() && !self.headings.is_empty() => {
@@ -423,7 +436,11 @@ impl<T: Clone + 'static> PopupMenu<T> {
                 s.scroll.set_offset(Default::default());
             }
             let entries = level(&commands, &s.path).expect("valid path").0;
-            s.hot = next_enabled(entries, s.hot.min(entries.len() - 1), false).unwrap_or(0);
+            if let Some(i) = repair_selection(entries, &mut s.hot)
+                && s.open
+            {
+                s.scroll.scroll_to_item(i);
+            }
             s.spring.draw(w, cx)
         });
         let s = state.read(cx);
@@ -434,18 +451,10 @@ impl<T: Clone + 'static> PopupMenu<T> {
         let screen = w.viewport_size();
         let width = px(if compact { n as f32 * 90. + 12. } else { 252. })
             .min((screen.width - px(24.)).max(px(1.)));
-        let content_height = if compact {
-            39.
-        } else {
-            entries
-                .iter()
-                .enumerate()
-                .map(|(i, c)| row_height(c, i))
-                .sum::<f32>()
-        };
-        let back_height = if back.is_some() { 39. } else { 0. };
-        let height =
-            px(12. + content_height + back_height).min((screen.height - px(26.)).max(px(1.)));
+        let metrics = Metrics::new(|v| w.pixel_snap(v));
+        let height = metrics
+            .height(entries, compact, back.is_some())
+            .min((screen.height - px(26.)).max(px(1.)));
         let origin = origin(s.origin, screen, width, height, compact);
         let progress = frame.height.clamp(0., 1.);
         // Both axes start at the target and settle independently. Child text
@@ -461,16 +470,12 @@ impl<T: Clone + 'static> PopupMenu<T> {
             let disabled = !item.enabled();
             let danger = item.danger;
             let color = if danger { p.minus } else { p.ink };
-            let separator = i > 0 && item.separator;
+            let separator = !compact && i > 0 && item.separator;
             let submenu = matches!(item.target, Target::Submenu(_));
             let line = row()
                 .relative()
                 .w_full()
-                .h(px(if compact {
-                    39.
-                } else {
-                    row_height(entry, i) - if separator { 9. } else { 0. }
-                }))
+                .h(metrics.row(entry, compact))
                 .px(px(10.))
                 .gap(px(9.))
                 .rounded(px(13.))
@@ -526,7 +531,13 @@ impl<T: Clone + 'static> PopupMenu<T> {
                     .flex_shrink_0()
                     .when_else(compact, |d| d.flex_1().min_w_0(), |d| d.w_full())
                     .when(separator, |d| {
-                        d.child(div().mx(px(10.)).my(px(4.)).h(px(1.)).bg(p.shade(32)))
+                        d.child(
+                            div()
+                                .mx(px(10.))
+                                .my(metrics.gap)
+                                .h(metrics.rule)
+                                .bg(p.shade(32)),
+                        )
                     })
                     .child(line),
             );
@@ -550,13 +561,13 @@ impl<T: Clone + 'static> PopupMenu<T> {
             .w(width)
             .h(height)
             .flex_shrink_0()
-            .p(px(6.))
+            .p(metrics.pad)
             .when_some(back, |d, title| {
                 d.child(
                     row()
                         .gap(px(6.))
                         .px(px(8.))
-                        .h(px(39.))
+                        .h(metrics.plain)
                         .flex_shrink_0()
                         .child(icon(Symbol::ChevronLeft, 17., p.blue))
                         .child(bold(title.clone(), 14., p.ink).truncate())
@@ -648,9 +659,52 @@ impl<T: Clone + 'static> PopupMenu<T> {
         host.child(super::presentation::window_layer(overlay, w))
     }
 }
-fn row_height<T>(item: &MenuCommand<T>, index: usize) -> f32 {
-    let label = if item.detail.is_some() { 52. } else { 39. };
-    label + if item.separator && index > 0 { 9. } else { 0. }
+
+// GPUI snaps each box independently. Snapping the sum instead creates a
+// spurious scroll range even when the window can fit all of the commands.
+struct Metrics {
+    plain: Pixels,
+    detail: Pixels,
+    pad: Pixels,
+    gap: Pixels,
+    rule: Pixels,
+}
+
+impl Metrics {
+    fn new(snap: impl Fn(Pixels) -> Pixels) -> Self {
+        Self {
+            plain: snap(px(39.)),
+            detail: snap(px(52.)),
+            pad: snap(px(6.)),
+            gap: snap(px(4.)),
+            rule: snap(px(1.)),
+        }
+    }
+
+    fn row<T>(&self, item: &MenuCommand<T>, compact: bool) -> Pixels {
+        if !compact && item.detail.is_some() {
+            self.detail
+        } else {
+            self.plain
+        }
+    }
+
+    fn height<T>(&self, items: &[MenuCommand<T>], compact: bool, back: bool) -> Pixels {
+        let mut height = self.pad * 2.;
+        if back {
+            height += self.plain;
+        }
+        if compact {
+            return height + self.plain;
+        }
+        for (index, item) in items.iter().enumerate() {
+            height += self.row(item, false);
+            if index > 0 && item.separator {
+                height += self.gap * 2. + self.rule;
+            }
+        }
+        height
+    }
 }
 
 use gpui::component::input::InputState;
@@ -742,7 +796,55 @@ impl RenderOnce for EditMenu {
 }
 #[cfg(test)]
 mod tests {
-    use super::{MenuCommand, level, next_enabled, origin, point, px, size};
+    use super::{
+        MenuCommand, Metrics, level, next_enabled, origin, point, px, repair_selection, size,
+    };
+
+    #[test]
+    fn reveal_a_distant_enabled_command_once_and_leave_disabled_levels_alone() {
+        let mut items = (0..11)
+            .map(|i| MenuCommand::new("Command", i).disabled(i < 10))
+            .collect::<Vec<_>>();
+        let mut hot = 0;
+        assert_eq!(repair_selection(&items, &mut hot), Some(10));
+        assert_eq!(hot, 10);
+        assert_eq!(repair_selection(&items, &mut hot), None);
+        items[10] = MenuCommand::submenu("Empty", []);
+        assert_eq!(repair_selection(&items, &mut hot), None);
+        assert_eq!(hot, 0);
+        assert!(!items[hot].enabled());
+        items[7] = MenuCommand::new("Available", 7);
+        assert_eq!(repair_selection(&items, &mut hot), Some(7));
+        items[1] = MenuCommand::new("First", 1);
+        assert_eq!(repair_selection(&items[..4], &mut hot), Some(1));
+        assert_eq!(repair_selection(&items[..0], &mut hot), None);
+    }
+
+    #[test]
+    fn popup_height_counts_snapped_rows_insets_separators_and_back_button() {
+        let rows = vec![MenuCommand::new("Command", ()); 10];
+        let nested = [
+            MenuCommand::new("First", ()).separated(),
+            MenuCommand::new("Second", ()).detail("Detail").separated(),
+        ];
+        for (scale, plain, submenu, compact) in [
+            (1.0_f32, 402., 151., 51.),
+            (1.25, 504., 188., 63.),
+            (1.5, 598., 225., 76.),
+            (1.75, 700., 263., 88.),
+            (2., 804., 302., 102.),
+        ] {
+            // GPUI rounds exact half pixels toward zero.
+            let metrics = Metrics::new(|v| px((f32::from(v) * scale - 0.5).ceil() / scale));
+            for (height, expected) in [
+                (metrics.height(&rows, false, false), plain),
+                (metrics.height(&nested, false, true), submenu),
+                (metrics.height(&rows, true, false), compact),
+            ] {
+                assert!((f32::from(height) * scale - expected).abs() < 0.001);
+            }
+        }
+    }
     #[test]
     fn unavailable_commands_do_not_capture_keyboard_selection() {
         let items = [

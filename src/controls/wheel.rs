@@ -48,11 +48,26 @@ struct Drag {
     origin: Pixels,
     last: Pixels,
     at: Instant,
-    index: f32,
+    start: f32,
+    tapped: usize,
     velocity: f32,
     moved: bool,
 }
 impl Drag {
+    fn new(y: Pixels, position: f32, tapped: usize) -> Self {
+        Self {
+            origin: y,
+            last: y,
+            at: motion::now(),
+            start: position,
+            tapped,
+            velocity: 0.,
+            moved: false,
+        }
+    }
+    fn index(&self) -> f32 {
+        self.start + f32::from(self.origin - self.last) / ROW
+    }
     fn track(&mut self, y: Pixels) {
         let now = motion::now();
         let dt = now.saturating_duration_since(self.at).as_secs_f32();
@@ -60,42 +75,76 @@ impl Drag {
         self.last = y;
         self.at = now;
         self.moved |= (y - self.origin).abs() > px(3.);
-        self.index += delta / ROW;
         if dt > 0.001 {
             self.velocity = (0.45 * self.velocity + 0.55 * delta / (ROW * dt)).clamp(-18., 18.);
         }
     }
     fn position(&self, last: usize) -> f32 {
-        let limited = self.index.clamp(0., last as f32);
-        let extra = self.index - limited;
+        if !self.moved {
+            return self.start;
+        }
+        let index = self.index();
+        let limited = index.clamp(0., last as f32);
+        let extra = index - limited;
         limited + extra / (1. + extra.abs() * 2.)
     }
-    fn release(&self, selected: usize, center: Pixels, last: usize, reduce: bool) -> usize {
-        let target = if !self.moved {
-            selected as f32 + f32::from(self.origin - center) / ROW
+    fn release(&self, last: usize, reduce: bool) -> usize {
+        if !self.moved {
+            return self.tapped.min(last);
+        }
+        let delay = motion::now()
+            .saturating_duration_since(self.at)
+            .as_secs_f32();
+        let coast = if reduce || delay > 0.12 {
+            0.
         } else {
-            let delay = motion::now()
-                .saturating_duration_since(self.at)
-                .as_secs_f32();
-            let coast = if reduce || delay > 0.12 {
-                0.
-            } else {
-                self.velocity * 0.11
-            };
-            self.index + coast
+            self.velocity * 0.11
         };
+        let target = self.index() + coast;
         (target.round() as usize).min(last)
     }
 }
 
 #[derive(Default)]
 struct Drum {
-    bounds: Bounds<Pixels>,
+    count: usize,
+    centers: Vec<(usize, Pixels)>,
     drag: Option<Drag>,
     travel: Slide,
     remainder: f32,
 }
 impl Drum {
+    fn reconcile(&mut self, count: usize, selected: usize) {
+        if self.count != count {
+            // A new time interval can turn sixty rows into just four. An old
+            // spring coordinate or pointer contact no longer names a value.
+            self.count = count;
+            self.drag = None;
+            self.remainder = 0.;
+            self.centers.clear();
+            self.travel.snap(selected as f32 * ROW);
+        }
+    }
+    fn measure(&mut self, first: usize, viewport: Bounds<Pixels>, cells: &[Bounds<Pixels>]) {
+        self.centers.clear();
+        self.centers
+            .extend(cells.iter().enumerate().filter_map(|(i, cell)| {
+                let y = cell.center().y;
+                (y >= viewport.top() && y <= viewport.bottom()).then_some((first + i, y))
+            }));
+    }
+    fn press(&mut self, y: Pixels, position: f32) {
+        // A running spring can be several rows away from the committed value.
+        // Acquire the visible strip, using snapped and compressed cell centers
+        // for taps and a constant logical pull distance for drags.
+        let tapped = self
+            .centers
+            .iter()
+            .rev()
+            .min_by(|a, b| f32::from((a.1 - y).abs()).total_cmp(&f32::from((b.1 - y).abs())));
+        self.drag = tapped.map(|&(i, _)| Drag::new(y, position, i));
+        self.remainder = 0.;
+    }
     fn cancel(&mut self, cx: &mut Context<Self>) {
         if self.drag.take().is_some() {
             cx.notify()
@@ -140,19 +189,21 @@ impl RenderOnce for WheelPicker {
             Drum::default()
         });
         let position = state.update(cx, |s, cx| {
+            s.reconcile(last + 1, selected);
             if let Some(drag) = &s.drag {
                 let pos = drag.position(last);
                 s.travel.snap(pos * ROW);
                 pos
             } else {
-                s.travel.width(selected as f32 * ROW, w, cx) / ROW
+                (s.travel.width(selected as f32 * ROW, w, cx) / ROW).clamp(-0.5, last as f32 + 0.5)
             }
         });
         let mid = (position.round() as usize).min(last);
-        let cells = (mid.saturating_sub(3)..=last.min(mid + 3)).map(|i| {
+        let first = mid.saturating_sub(3);
+        let cells = (first..=last.min(mid + 3)).map(|i| {
             let offset = (i as f32 - position).clamp(-3.5, 3.5);
             let d = offset.abs();
-            // Compress toward the horizon without changing the hit-test pitch.
+            // Keep drag pitch constant while compressing the visible strip.
             let y = ROW * 2. + ROW * offset * (1. - 0.018 * d * d);
             row()
                 .absolute()
@@ -191,9 +242,13 @@ impl RenderOnce for WheelPicker {
             .when(show, |d| d.child(band(p)))
             .children(cells)
             .on_children_prepainted(move |b, _, cx| {
-                measure.update(cx, |s, _| s.bounds = b[0]);
+                let cells = &b[1 + usize::from(show)..];
+                measure.update(cx, |s, _| s.measure(first, b[0], cells));
                 #[cfg(feature = "capture")]
-                crate::capture::record(&probe, &b[..1], cx);
+                {
+                    crate::capture::record(&probe, &b[..1], cx);
+                    crate::capture::record(&format!("{probe}-cells"), cells, cx);
+                }
                 #[cfg(not(feature = "capture"))]
                 let _ = &probe;
             })
@@ -260,16 +315,7 @@ impl RenderOnce for WheelPicker {
             .on_mouse_down(
                 MouseButton::Left,
                 w.listener_for(&state, move |s, e: &MouseDownEvent, _, cx| {
-                    let y = e.position.y;
-                    s.drag = Some(Drag {
-                        origin: y,
-                        last: y,
-                        at: motion::now(),
-                        index: selected as f32,
-                        velocity: 0.,
-                        moved: false,
-                    });
-                    s.remainder = 0.;
+                    s.press(e.position.y, position);
                     cx.notify()
                 }),
             )
@@ -290,8 +336,7 @@ impl RenderOnce for WheelPicker {
                         if d.last != e.position.y {
                             d.track(e.position.y);
                         }
-                        let next =
-                            d.release(selected, s.bounds.center().y, last, cx.reduce_motion());
+                        let next = d.release(last, cx.reduce_motion());
                         if next != selected {
                             change(&next, w, cx)
                         }
@@ -449,7 +494,84 @@ impl RenderOnce for TimePicker {
 }
 #[cfg(test)]
 mod tests {
-    use super::{Drag, hour12, motion, px};
+    use super::{Drag, Drum, ROW, hour12, px};
+    use gpui_kit::{Bounds, Pixels, point, size};
+
+    fn rect(center: f32, height: f32) -> Bounds<Pixels> {
+        Bounds::new(
+            point(px(0.), px(center - height * 0.5)),
+            size(px(66.), px(height)),
+        )
+    }
+
+    #[test]
+    fn grabbing_a_moving_drum_holds_the_frame_and_taps_the_visible_row() {
+        let mut drum = Drum::default();
+        drum.reconcile(10, 9);
+        // End was pressed while row 3 was centered. Row 9 is the model
+        // destination, but the first frame still displays rows 2, 3 and 4.
+        drum.measure(
+            2,
+            rect(90., 180.),
+            &[rect(54.8, ROW), rect(90., ROW), rect(125.2, ROW)],
+        );
+        for (y, expected) in [(90., 3), (54.8, 2), (125.2, 4)] {
+            drum.press(px(y), 3.);
+            let mut drag = drum.drag.take().unwrap();
+            drag.track(px(y + 1.));
+            assert_eq!(drag.position(9), 3.);
+            assert_eq!(drag.release(9, false), expected);
+        }
+    }
+
+    #[test]
+    fn tap_uses_actual_snapped_centers_and_excludes_clipped_rows() {
+        let mut drum = Drum::default();
+        drum.measure(
+            5,
+            rect(90., 180.),
+            &[
+                rect(90., ROW),
+                rect(125.2, ROW),
+                rect(156.4, ROW),
+                rect(180.4, ROW),
+            ],
+        );
+        // The midpoint between rows 6 and 7 is 140.8, not 144.
+        for (y, expected) in [(140.4, 6), (141.2, 7), (179.6, 7)] {
+            drum.press(px(y), 5.);
+            assert_eq!(drum.drag.take().unwrap().release(10, true), expected);
+        }
+    }
+
+    #[test]
+    fn a_drag_reverses_from_the_displayed_fraction_without_accumulating_error() {
+        let mut drag = Drag::new(px(90.4), 3.25, 3);
+        for i in 0..1000 {
+            drag.track(px(90.4 - (i % 41) as f32 * 0.8));
+        }
+        drag.track(px(90.4));
+        assert_eq!(drag.position(9), 3.25);
+        drag.track(px(54.4));
+        assert_eq!(drag.release(9, true), 4);
+        drag.track(px(126.4));
+        assert_eq!(drag.release(9, true), 2);
+    }
+
+    #[test]
+    fn changing_minute_interval_invalidates_only_the_old_gesture() {
+        let mut drum = Drum::default();
+        drum.reconcile(60, 58);
+        drum.measure(58, rect(90., 180.), &[rect(90., ROW)]);
+        drum.press(px(90.), 58.);
+        drum.reconcile(60, 58);
+        assert!(drum.drag.is_some());
+        drum.remainder = 0.7;
+        drum.reconcile(5, 4);
+        assert!(drum.drag.is_none());
+        assert!(drum.centers.is_empty());
+        assert_eq!(drum.remainder, 0.);
+    }
     #[test]
     fn noon_and_midnight_have_distinct_hours() {
         assert_eq!((hour12(11, false), hour12(11, true)), (0, 12));
@@ -458,15 +580,12 @@ mod tests {
     #[test]
     fn drag_has_bounded_overscroll_and_settles() {
         let d = Drag {
-            origin: px(50.),
-            last: px(10.),
-            at: motion::now(),
-            index: 4.2,
             velocity: 15.,
             moved: true,
+            ..Drag::new(px(50.), 4.2, 4)
         };
-        assert_eq!(d.release(3, px(50.), 9, true), 4);
+        assert_eq!(d.release(9, true), 4);
         assert!(d.position(3) < 3.5);
-        assert_eq!(d.release(3, px(50.), 3, false), 3);
+        assert_eq!(d.release(3, false), 3);
     }
 }
