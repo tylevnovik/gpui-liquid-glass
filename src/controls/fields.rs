@@ -308,7 +308,7 @@ impl<T: Clone + 'static> SearchBar<T> {
                     .rounded(px(9.))
                     .bg(tint(p.blue, 31))
                     .aria_label(format!("{} ×", token.caption))
-                    .child(p.row_feedback())
+                    .with_feedback(p.row_feedback())
                     .when_some(token.icon, |d, i| d.child(icon(i, 14., p.blue)))
                     .child(text(token.caption, 13., p.blue).max_w(px(128.)).truncate())
                     .child(icon(Symbol::X, 13., p.blue))

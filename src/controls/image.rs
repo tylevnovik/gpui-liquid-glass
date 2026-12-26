@@ -1,6 +1,7 @@
 //! Host-supplied image content, with optional controlled zoom and local panning.
-//! Decoding, caching and animation use GPUI's image pipeline.
+//! GPUI decodes and caches images. Zoomed images use a fixed rounded viewport.
 use super::*;
+use std::sync::Arc;
 
 #[derive(gpui::IntoElement)]
 pub struct ImageView {
@@ -34,7 +35,9 @@ impl ImageView {
         self
     }
     pub fn radius(mut self, value: f32) -> Self {
-        self.radius = value.clamp(0., 100.);
+        if value.is_finite() {
+            self.radius = value.clamp(0., 100.);
+        }
         self
     }
     pub fn zoom(
@@ -61,9 +64,48 @@ struct Pan {
     drag: Option<(Point<Pixels>, Point<Pixels>)>,
     size: Size<Pixels>,
     zoom: Slide,
+    image: Option<ImageId>,
+    frame: usize,
+    last_frame: Option<Instant>,
+}
+
+// GPUI's built-in loader for encoded bytes is private. Use the same decoder
+// through its async asset cache so zooming never decodes in a paint callback.
+struct EncodedImage;
+impl Asset for EncodedImage {
+    type Source = Arc<Image>;
+    type Output = Result<Arc<RenderImage>, ImageCacheError>;
+    fn load(
+        source: Self::Source,
+        cx: &mut App,
+    ) -> impl Future<Output = Self::Output> + Send + 'static {
+        let renderer = cx.svg_renderer();
+        async move { source.to_image_data(renderer).map_err(Into::into) }
+    }
 }
 
 impl Pan {
+    fn frame(&mut self, data: &RenderImage, w: &Window, cx: &App) -> usize {
+        if self.image != Some(data.id) {
+            self.image = Some(data.id);
+            self.frame = 0;
+            self.last_frame = None;
+        }
+        if data.frame_count() < 2 || cx.reduce_motion() || !w.is_window_active() {
+            self.last_frame = None;
+            return self.frame;
+        }
+        let now = motion::now();
+        let elapsed = now.saturating_duration_since(*self.last_frame.get_or_insert(now));
+        let delay = Duration::from(data.delay(self.frame));
+        if elapsed >= delay {
+            self.frame = (self.frame + 1) % data.frame_count();
+            self.last_frame = Some(now - (elapsed - delay));
+        }
+        w.request_animation_frame();
+        self.frame
+    }
+
     fn offset(&self, zoom: f32) -> Point<Pixels> {
         let keep = |n: Pixels, d: Pixels| {
             let bound = d * ((zoom - 1.) * 0.5);
@@ -101,19 +143,72 @@ impl RenderOnce for ImageView {
             let z = scale(s.zoom.width(self.zoom * 100., w, cx) * 0.01);
             (s.offset(z), z)
         });
+        let radius = px(self.radius);
         let blank = move || {
             row()
                 .size_full()
+                .rounded(radius)
                 .justify_center()
                 .bg(p.shade(12))
                 .child(icon(Symbol::ImageOff, 26., p.muted))
+                .into_any_element()
+        };
+        let loading = || {
+            row()
+                .size_full()
+                .justify_center()
+                .child(ActivityIndicator::new())
+                .into_any_element()
+        };
+        // Cropping the enlarged child with overflow_hidden alone would expose
+        // its square interior. Scale the image rectangle, never the viewport.
+        let picture = if self.change.is_some() {
+            let source = match self.source {
+                ImageSource::Render(data) => Some(Ok(data)),
+                ImageSource::Resource(resource) => w.use_asset::<ImgResourceLoader>(&resource, cx),
+                ImageSource::Image(image) => w.use_asset::<AssetLogger<EncodedImage>>(&image, cx),
+                ImageSource::Custom(load) => load(w, cx),
+            };
+            match source {
+                None => loading(),
+                Some(Ok(data)) if data.frame_count() > 0 => {
+                    let frame = state.update(cx, |s, cx| s.frame(&data, w, cx));
+                    canvas(
+                        |_, _, _| (),
+                        move |b, _, w, _| {
+                            let size = size(b.size.width * zoom, b.size.height * zoom);
+                            let area = Bounds::new(
+                                b.center() - point(size.width * 0.5, size.height * 0.5) + offset,
+                                size,
+                            );
+                            let image = self.fit.get_bounds(area, data.size(frame));
+                            let corners = Corners::all(radius).clamp_radii_for_quad_size(b.size);
+                            if let Err(err) = w.paint_image(b, image, corners, data, frame, false) {
+                                eprintln!("Could not paint image: {err}");
+                            }
+                        },
+                    )
+                    .absolute()
+                    .inset_0()
+                    .into_any_element()
+                }
+                _ => blank(),
+            }
+        } else {
+            img(self.source)
+                .id((ElementId::from(self.id), "image"))
+                .object_fit(self.fit)
+                .rounded(radius)
+                .size_full()
+                .with_loading(loading)
+                .with_fallback(blank)
                 .into_any_element()
         };
         let measure = state.clone();
         let viewport = div()
             .size_full()
             .relative()
-            .rounded(px(self.radius))
+            .rounded(radius)
             .overflow_hidden()
             .on_children_prepainted(move |b, _, cx| {
                 measure.update(cx, |s, _| s.size = b[0].size);
@@ -121,29 +216,7 @@ impl RenderOnce for ImageView {
                 crate::capture::record(self.id, &b[..1], cx)
             })
             .child(div().absolute().inset_0())
-            .child(
-                div()
-                    .absolute()
-                    .size(relative(zoom))
-                    .left(relative((1. - zoom) * 0.5))
-                    .top(relative((1. - zoom) * 0.5))
-                    .child(
-                        img(self.source)
-                            .object_fit(self.fit)
-                            .relative()
-                            .left(offset.x)
-                            .top(offset.y)
-                            .size_full()
-                            .with_loading(|| {
-                                row()
-                                    .size_full()
-                                    .justify_center()
-                                    .child(ActivityIndicator::new())
-                                    .into_any_element()
-                            })
-                            .with_fallback(blank),
-                    ),
-            )
+            .child(picture)
             .id(self.id)
             .role(Role::Image)
             .aria_label(self.description);

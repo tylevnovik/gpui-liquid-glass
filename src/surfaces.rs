@@ -13,6 +13,11 @@ pub mod metrics {
     pub const GAP: f32 = 12.;
     pub const ROW: f32 = 36.;
     pub const CONTROL: f32 = 32.;
+    /// Margin around a resting selection. The interactive plane may lift
+    /// outside it without changing the target underneath.
+    pub const SEGMENT_INSET: f32 = 4.;
+    pub const TAB_INSET: f32 = 5.;
+    pub const LIST_RADIUS: f32 = 19.;
     pub const PANE_RADIUS: f32 = 23.;
     pub const CARD_RADIUS: f32 = 28.;
 }
@@ -86,9 +91,8 @@ pub fn toolbar(p: Palette) -> Div {
         .flex_shrink_0()
         .gap(px(3.))
         .px(px(5.))
-        .rounded(p.radius(9., 21.))
+        .glass_surface(p, Glass::Regular, p.radius(9., 21.), p.sheet_fill())
         .shadow(p.floating_shadow(false))
-        .bg(p.material(Glass::Regular, p.sheet_fill()))
 }
 
 /// A sidebar should flank an opaque, readable document.
@@ -97,8 +101,12 @@ pub fn sidebar(p: Palette) -> Div {
         .flex_shrink_0()
         .p(px(10.))
         .gap(px(metrics::GAP))
-        .rounded(p.radius(10., metrics::PANE_RADIUS))
-        .bg(p.material(Glass::Sidebar, p.sheet_fill()))
+        .glass_surface(
+            p,
+            Glass::Sidebar,
+            p.radius(10., metrics::PANE_RADIUS),
+            p.sheet_fill(),
+        )
         .shadow(p.floating_shadow(true))
 }
 
@@ -107,8 +115,12 @@ pub fn panel(p: Palette) -> Div {
     col()
         .p(px(metrics::GUTTER))
         .gap(px(metrics::GAP))
-        .rounded(p.radius(12., metrics::CARD_RADIUS))
-        .bg(p.material(Glass::Frosted, p.sheet_fill()))
+        .glass_surface(
+            p,
+            Glass::Frosted,
+            p.radius(12., metrics::CARD_RADIUS),
+            p.sheet_fill(),
+        )
         .shadow(p.floating_shadow(true))
 }
 
@@ -163,6 +175,15 @@ impl Scene {
             Self::Sunset => "Sunset",
             Self::Alpine => "Alpine",
             Self::Grid => "Grid",
+        }
+    }
+    /// Chinese display labels for the built-in procedural backgrounds.
+    pub fn chinese_name(self) -> &'static str {
+        match self {
+            Self::Tide => "潮汐",
+            Self::Sunset => "晚霞",
+            Self::Alpine => "雪山",
+            Self::Grid => "网格",
         }
     }
     /// Paint a procedural field into a GPUI background. No network or external image.

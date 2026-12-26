@@ -111,7 +111,7 @@ impl Form {
             })
             .text_color(rgb(p.ink))
             .relative()
-            .when(enabled, |d| d.child(p.feedback()))
+            .when(enabled, |d| d.with_feedback(p.feedback()))
             .text_size(px(12.5))
             .whitespace_nowrap()
             .child(caption)
@@ -134,7 +134,7 @@ impl Form {
             .rounded(p.radius(5., 16.))
             .when(!p.glass, |d| d.bg(p.action_fill()))
             .relative()
-            .child(p.primary_feedback())
+            .with_feedback(p.primary_feedback())
             .text_color(rgb(p.on_accent()))
             .text_size(px(13.))
             .font_weight(FontWeight::MEDIUM)
@@ -156,7 +156,7 @@ impl Form {
             .px(px(4.))
             .gap(px(5.))
             .relative()
-            .child(p.row_feedback())
+            .with_feedback(p.row_feedback())
             .child(text(caption, 12.5, p.blue).line_clamp(2))
     }
     /// A compact action. Supply an accessible label for icon-only uses.
@@ -175,7 +175,7 @@ impl Form {
             .rounded(p.radius(6., 15.))
             .flex_shrink_0()
             .relative()
-            .child(p.feedback())
+            .with_feedback(p.feedback())
             .child(icon(g, 15., p.ink))
             .when(!caption.is_empty(), |d| d.child(text(caption, 12., p.ink)))
     }
@@ -199,7 +199,7 @@ impl Form {
                     .when(!p.glass, |d| d.child(tab_mark(p.blue)))
             })
             .aria_selected(chosen)
-            .child(p.feedback())
+            .with_feedback(p.feedback())
             .child(text(caption, 12.5, if chosen { p.ink } else { p.muted }).whitespace_nowrap())
     }
 }
@@ -209,6 +209,8 @@ pub struct MetricCard {
     width: f32,
 }
 impl MetricCard {
+    const BORDER: f32 = 1.;
+
     pub fn new(p: Palette, available_width: f32) -> Self {
         Self {
             p,
@@ -230,9 +232,18 @@ impl MetricCard {
             .min_w_0()
             .px(px(13. + 5. * size))
             .py(px(13.))
-            .border_l_1()
-            .ml(px(-1.))
-            .border_color(p.shade(17))
+            .relative()
+            // The leading separator of the first cell is outside the group's
+            // content mask. Inset all others so they never meet its rim.
+            .child(
+                div()
+                    .absolute()
+                    .left(px(-1.))
+                    .top(px(15.))
+                    .bottom(px(15.))
+                    .w(px(1.))
+                    .bg(p.shade(22)),
+            )
             .child(
                 row()
                     .gap(px(7.))
@@ -259,6 +270,31 @@ impl MetricCard {
             )
             .child(text(note, 11.5, p.muted).line_clamp(2))
     }
+    fn radius(&self) -> Pixels {
+        self.p.radius(8., 21.)
+    }
+
+    /// Wrap an interactive item. The visible index determines which corners
+    /// touch the group rim. The caller keeps the stable ID and selection.
+    pub fn choice(
+        &self,
+        control: Stateful<Div>,
+        index: usize,
+        count: usize,
+        selected: Option<u32>,
+    ) -> Stateful<Div> {
+        let inner = self.radius() - px(Self::BORDER);
+        control
+            .relative()
+            .flex_1()
+            .min_w_0()
+            .rounded_l(if index == 0 { inner } else { px(0.) })
+            .rounded_r(if index + 1 == count { inner } else { px(0.) })
+            .aria_selected(selected.is_some())
+            .when_some(selected, |d, color| d.bg(tint(color, 19)))
+            .with_feedback(self.p.row_feedback().confined())
+    }
+
     pub fn group(&self) -> Div {
         row()
             .items_stretch()
@@ -266,8 +302,8 @@ impl MetricCard {
             .flex_shrink_0()
             .overflow_hidden()
             .bg(self.p.panel())
-            .rounded(self.p.radius(8., 21.))
-            .border_1()
+            .rounded(self.radius())
+            .border(px(Self::BORDER))
             .border_color(self.p.stroke())
     }
 }

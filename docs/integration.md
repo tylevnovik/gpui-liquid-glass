@@ -9,14 +9,19 @@ The supported configuration is Windows x64, Rust stable with the MSVC toolchain 
 Clone the project and open PowerShell in its directory. The following command creates a new sibling folder. It leaves existing folders alone. Paths in the manifest are relative, so place the application on the same drive.
 
 ```powershell
-./scripts/new-app.ps1 ../my-glass-app -Name my-glass-app
+./scripts/new-app.ps1 ../my-glass-app -Name my-glass-app -Template workspace
 Set-Location ../my-glass-app
 cargo run
+./check.ps1 -Native
 ```
 
-The generated app includes a local `AGENTS.md`, Cargo configuration and the [Backdrop example](../examples/quick_start.rs) as `src/main.rs`. Change the scene and click **Apply** to distinguish a draft value from a committed setting. Commit the new application's own `Cargo.lock` after resolving dependencies. Keep a sibling checkout of the library at the same revision for reproducible builds.
+Choose [planner](../examples/planner/main.rs) when selections interact or conflict, [settings](../examples/settings/main.rs) for a live draft, [workspace](../examples/workspace/main.rs) for a searchable reader and independent favorites, or [quick](../examples/quick_start.rs) for the default Backdrop example. The v0.3.0 source checkout includes all four templates and the generator. The portable ZIP contains the Playground and four compiled demos.
 
-![Backdrop starter with a sunset preview over the Tide scene](media/starter.png)
+Follow the generated `AGENTS.md`. The starter check above exercises the sample. Add application tests in `src/acceptance.rs`, extend the replay, fill `acceptance.json` and run `cargo fmt` and `./check.ps1 -Delivery`. [Tested example](acceptance.md) · [File-by-file guide](agent.md). Keep the application's `Cargo.lock` and the sibling library at the same revision for reproducible builds.
+
+![The workspace starter with a virtual list and reading pane](media/workspace.png)
+
+Compare the [schedule](media/planner.png), [quick preview](media/starter.png) and [settings editor](media/settings.png).
 
 ## Integrate an existing Cargo workspace
 
@@ -40,7 +45,7 @@ gpui-liquid-glass = { git = "https://github.com/tylevnovik/gpui-liquid-glass", r
 gpui_renderer_d3d11 = { git = "https://github.com/tylevnovik/gpui-liquid-glass", rev = "REVISION" }
 ```
 
-For a release pin use `git rev-parse "v0.2.0^{commit}"` in a checkout with tags. The root patch and the library have to resolve to the same source. The [starter script](../scripts/new-app.ps1) disables the default `webview` feature. For an app that only renders GPUI controls, add `default-features = false` to the `gpui-liquid-glass` dependency above. Enable `serde` if you persist supported settings. Enable `capture` only in local test or documentation builds.
+For a release pin use `git rev-parse "v0.3.0^{commit}"` in a checkout with tags. The root patch and the library have to resolve to the same source. The [starter script](../scripts/new-app.ps1) disables the default `webview` feature. For an app that only renders GPUI controls, add `default-features = false` to the `gpui-liquid-glass` dependency above. Enable `serde` if you persist supported settings. Enable `capture` only in local test or documentation builds.
 
 `WebView` accepts trusted static HTML fragments with an application-supplied fallback. The Windows implementation needs an installed WebView2 Runtime. The browser child draws above the GPUI surface. Retain the reader but call `.visible(false)` before opening an overlay. The [example](../playground/gallery/help.rs) shows a native reader for the same documents, and the [native replay](../playground/gallery/replay/web.rs) checks visibility, navigation and teardown.
 

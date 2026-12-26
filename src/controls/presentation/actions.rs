@@ -94,6 +94,7 @@ impl<T: Clone + 'static> RenderOnce for ActionSheet<T> {
         let width = px(394.).min((area.width - px(26.)).max(px(1.)));
         let cancel = cancel.unwrap_or_else(|| crate::components::Labels::get(cx).cancel.into());
         let mut actions = col().w_full();
+        let last = choices.len().saturating_sub(1);
         for (i, action) in choices.into_iter().enumerate() {
             let dispatch = run.clone();
             let color = if action.danger { p.minus } else { p.ink };
@@ -103,10 +104,11 @@ impl<T: Clone + 'static> RenderOnce for ActionSheet<T> {
                 .min_h(px(49.))
                 .py(px(8.))
                 .gap(px(8.))
-                .rounded(p.radius(8., 18.))
+                .rounded_t(px(0.))
+                .rounded_b(if i == last { p.radius(5., 19.) } else { px(0.) })
                 .px(px(14.))
                 .aria_label(action.title.clone())
-                .child(p.row_feedback())
+                .with_feedback(p.row_feedback().confined())
                 .child(icon(action.icon, 19., color))
                 .child(text(action.title, 16., color).text_center().flex_1())
                 .child(div().w(px(19.)))
@@ -154,13 +156,12 @@ impl<T: Clone + 'static> RenderOnce for ActionSheet<T> {
             .w_full()
             .h(px(51.))
             .flex_shrink_0()
-            .rounded(p.radius(11., 26.))
+            .glass_surface(p, Glass::Frosted, p.radius(11., 26.), rgb(p.sheet))
             .shadow(crate::components::menu::shadow(p, f))
-            .bg(p.material(Glass::Frosted, rgb(p.sheet)))
             .occlude()
             .justify_center()
             .aria_label(cancel.clone())
-            .child(p.feedback())
+            .with_feedback(p.feedback())
             .child(bold(cancel, 16., p.blue))
             .on_click(move |_, w, cx| {
                 if open {
@@ -183,9 +184,8 @@ impl<T: Clone + 'static> RenderOnce for ActionSheet<T> {
             .child(
                 div()
                     .w_full()
-                    .rounded(p.radius(12., 26.))
+                    .glass_surface(p, Glass::Frosted, p.radius(12., 26.), rgb(p.sheet))
                     .shadow(crate::components::menu::shadow(p, f))
-                    .bg(p.material(Glass::Frosted, rgb(p.sheet)))
                     .max_h((area.height - px(108.)).max(px(90.)))
                     .child(
                         div()
@@ -276,7 +276,7 @@ impl<T: Clone + 'static> RenderOnce for ActivityView<T> {
                     .py(px(8.))
                     .rounded(px(17.))
                     .aria_label(item.title.clone())
-                    .child(p.row_feedback())
+                    .with_feedback(p.row_feedback())
                     .child(
                         row()
                             .justify_center()
@@ -297,7 +297,9 @@ impl<T: Clone + 'static> RenderOnce for ActivityView<T> {
         let grid = grid.on_children_prepainted(move |b, _, cx| {
             crate::capture::record(&format!("{id}-destinations"), &b, cx)
         });
-        let mut actions = col().w_full().bg(p.panel()).rounded(p.radius(10., 18.));
+        let radius = p.radius(10., 18.);
+        let mut actions = col().w_full().bg(p.panel()).rounded(radius);
+        let last = commands.len().saturating_sub(1);
         let has_commands = !commands.is_empty();
         for (i, item) in commands.into_iter().enumerate() {
             let action = run.clone();
@@ -306,12 +308,13 @@ impl<T: Clone + 'static> RenderOnce for ActivityView<T> {
                 tap((ElementId::from(id), item.key))
                     .w_full()
                     .relative()
-                    .rounded(px(14.))
+                    .rounded_t(if i == 0 { radius } else { px(0.) })
+                    .rounded_b(if i == last { radius } else { px(0.) })
                     .min_h(px(44.))
                     .px(px(16.))
                     .gap(px(8.))
                     .aria_label(item.title.clone())
-                    .child(p.row_feedback())
+                    .with_feedback(p.row_feedback().confined())
                     .when(i > 0, |d| {
                         d.child(
                             div()

@@ -87,6 +87,84 @@ impl Pointer {
     }
 }
 
+/// Check the measured hit rectangle before a replay clicks it. Clear the
+/// preview's rects and draw a fresh frame first when testing conditional UI.
+/// This checks viewport bounds, not occlusion or clipping by a parent.
+pub fn check_target(
+    id: &str,
+    index: usize,
+    minimum: (f32, f32),
+    w: &gpui_kit::Window,
+    cx: &App,
+) -> anyhow::Result<Bounds<Pixels>> {
+    anyhow::ensure!(
+        minimum.0.is_finite() && minimum.1.is_finite() && minimum.0 > 0. && minimum.1 > 0.,
+        "Expected a positive minimum size for {id}"
+    );
+    let b = cx
+        .try_global::<Preview>()
+        .and_then(|v| v.rects.get(id))
+        .and_then(|r| r.get(index))
+        .copied()
+        .ok_or_else(|| anyhow::anyhow!("Missing control {id} at {index}"))?;
+    let screen = w.viewport_size();
+    let px = gpui_kit::px;
+    anyhow::ensure!(
+        b.size.width >= px(minimum.0)
+            && b.size.height >= px(minimum.1)
+            && b.left() >= px(-0.5)
+            && b.top() >= px(-0.5)
+            && b.right() <= screen.width + px(0.5)
+            && b.bottom() <= screen.height + px(0.5),
+        "{id}[{index}] {b:?} outside {screen:?} or smaller than {minimum:?}"
+    );
+    Ok(b)
+}
+
+/// Forget geometry from previous layouts, draw and exercise a visible target.
+/// The caller still needs to assert the change to the application's state.
+pub fn checked_click(
+    window: gpui_kit::AnyWindowHandle,
+    id: &str,
+    index: usize,
+    minimum: (f32, f32),
+    cx: &mut gpui_kit::AsyncApp,
+) -> anyhow::Result<()> {
+    cx.update(|cx| {
+        window.update(cx, |_, w, cx| {
+            anyhow::ensure!(
+                cx.has_global::<Preview>(),
+                "Use capture::run or install Preview before replay"
+            );
+            cx.global_mut::<Preview>().rects.clear();
+            w.refresh();
+            w.draw(cx).clear(cx);
+            check_target(id, index, minimum, w, cx)?;
+            click(id, index, w, cx)
+        })
+    })?
+}
+
+/// Advance the library animation clock for a settled screenshot. Once used,
+/// the clock stays virtual until the replay ends. Does not wait for IO or
+/// advance native OS timers. See [set_frame_time] for finer-grained control.
+pub fn settle(
+    window: gpui_kit::AnyWindowHandle,
+    cx: &mut gpui_kit::AsyncApp,
+) -> anyhow::Result<()> {
+    cx.update(|cx| {
+        window.update(cx, |_, w, cx| {
+            let mut now = crate::motion::now();
+            for _ in 0..10 {
+                now += std::time::Duration::from_millis(120);
+                set_frame_time(Some(now));
+                w.refresh();
+                w.draw(cx).clear(cx);
+            }
+        })
+    })
+}
+
 /// Click a recorded target using its latest measured bounds. Control ids
 /// must be unique in this window. Dispatch the whole gesture to GPUI.
 pub fn click(id: &str, index: usize, w: &mut gpui_kit::Window, cx: &mut App) -> anyhow::Result<()> {
@@ -177,6 +255,23 @@ pub async fn resize(
         dims.0,
         dims.1
     )
+}
+
+/// Create the parents of a capture directory, then claim it exclusively.
+/// Existing files and directories are left untouched, even on a repeated run.
+pub fn fresh_output(path: impl AsRef<std::path::Path>) -> anyhow::Result<()> {
+    use anyhow::Context as _;
+    let path = path.as_ref();
+    if let Some(parent) = path.parent() {
+        std::fs::create_dir_all(parent)
+            .with_context(|| format!("Cannot create parent {}", parent.display()))?;
+    }
+    std::fs::create_dir(path).with_context(|| {
+        format!(
+            "Choose a fresh capture directory. Cannot create {}",
+            path.display()
+        )
+    })
 }
 
 /// Draw and save a single frame. Reusable within an existing test host.
@@ -346,6 +441,18 @@ pub fn set_frame_time(time: Option<std::time::Instant>) {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn capture_outputs_do_not_reuse_a_directory() {
+        let parent = std::env::temp_dir().join(format!("gpui-capture-test-{}", std::process::id()));
+        std::fs::create_dir(&parent).unwrap();
+        let child = parent.join("nested").join("example");
+        super::fresh_output(&child).unwrap();
+        assert!(super::fresh_output(&child).is_err());
+        std::fs::remove_dir(child).unwrap();
+        std::fs::remove_dir(parent.join("nested")).unwrap();
+        std::fs::remove_dir(parent).unwrap();
+    }
+
     #[test]
     fn valid_dimensions() {
         for value in ["720x500", "720 X 500", "720×500"] {

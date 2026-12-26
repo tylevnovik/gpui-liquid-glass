@@ -273,7 +273,7 @@ impl RenderOnce for ColumnView {
                     .px(px(9.))
                     .gap(px(7.))
                     .flex_shrink_0()
-                    .rounded(p.radius(6., 11.))
+                    .rounded(p.radius(4., 13.))
                     .bg(tint(p.blue, (signal.t * 38.) as u8))
                     .id((ElementId::from(id), key.clone()))
                     .track_focus(&signal.focus)
@@ -283,7 +283,7 @@ impl RenderOnce for ColumnView {
                     .aria_selected(selected)
                     .when(branch, |e| e.aria_expanded(selected))
                     .cursor_pointer()
-                    .child(p.row_feedback())
+                    .with_feedback(p.row_feedback())
                     .child(icon(node.glyph, 16., if branch { p.blue } else { p.muted }))
                     .child(
                         text(

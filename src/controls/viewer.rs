@@ -18,6 +18,7 @@ impl Hold {
 #[derive(Default)]
 struct State {
     down: Option<Hold>,
+    wake: Option<Task<()>>,
     highlight: Option<&'static str>,
     last: Option<(&'static str, Symbol)>,
     key: bool,
@@ -28,6 +29,7 @@ impl State {
     fn cancel(&mut self, cx: &mut Context<Self>) {
         if self.highlight.take().is_some() || self.down.is_some() || self.key {
             self.down = None;
+            self.wake = None;
             self.key = false;
             cx.notify();
         }
@@ -43,9 +45,6 @@ impl State {
         cx: &App,
     ) -> Option<(&'static str, Symbol, motion::menu::Frame)> {
         let pending = self.down.is_some_and(|h| !h.expanded(motion::now()));
-        if pending {
-            w.request_animation_frame()
-        }
         let over = items
             .iter()
             .find(|item| !item.disabled && Some(item.key) == self.highlight);
@@ -122,7 +121,7 @@ impl<T: 'static> RenderOnce for LargeContentViewer<T> {
             } else {
                 tap(key)
                     .relative()
-                    .child(p.feedback())
+                    .with_feedback(p.feedback())
                     .on_click(move |e, w, cx| {
                         if !matches!(e, ClickEvent::Mouse(_)) {
                             invoke(&all[i].action, w, cx)
@@ -137,6 +136,21 @@ impl<T: 'static> RenderOnce for LargeContentViewer<T> {
                                 since: motion::now(),
                                 threshold: delay,
                             });
+                            // A hold has no intermediate animation. Wake once at
+                            // the deadline. Cancelling the hold drops this task.
+                            let deadline = Instant::now() + delay;
+                            s.wake = Some(cx.spawn(async move |state, cx| {
+                                // A platform timer can round down to a millisecond.
+                                // Do not miss the threshold on an otherwise still window.
+                                while let Some(wait) =
+                                    deadline.checked_duration_since(Instant::now())
+                                {
+                                    cx.background_executor()
+                                        .timer(wait.max(Duration::from_millis(1)))
+                                        .await;
+                                }
+                                let _ = state.update(cx, |_, cx| cx.notify());
+                            }));
                             s.highlight = Some(key);
                             cx.notify()
                         }),
@@ -237,10 +251,9 @@ impl<T: 'static> RenderOnce for LargeContentViewer<T> {
                 .h(px(168. + 32. * f.height))
                 .p(px(16.))
                 .gap(px(19.))
-                .rounded(p.radius(16., 46.))
+                .glass_surface(p, Glass::Regular, p.radius(16., 46.), p.sheet_fill())
                 .items_center()
                 .justify_center()
-                .bg(p.material(Glass::Regular, p.sheet_fill()))
                 .shadow(p.floating_shadow(true))
                 .opacity(f.depth)
                 .child(icon(sym, 56. + 14. * f.height, p.ink))

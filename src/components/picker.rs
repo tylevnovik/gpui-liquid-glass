@@ -490,7 +490,7 @@ impl<A: Clone + 'static> Menu<A> {
                                 })
                             })
                             .on_click(move |_, w, cx| click.choose(i, w, cx))
-                            .when(!p.glass, |d| d.child(p.feedback()))
+                            .when(!p.glass, |d| d.with_feedback(p.feedback()))
                     },
                 )
                 .child(div().w(px(15.)).flex_shrink_0().when(c.selected, |d| {
@@ -899,19 +899,21 @@ impl<A: Clone + 'static> RenderOnce for Button<A> {
             .when(!disabled && !replaced, |d| {
                 d.cursor_pointer()
                     .when(p.glass, |d| {
-                        d.when(self.kind == Style::Appearance, |el| el.child(p.feedback()))
-                            .when(self.kind != Style::Appearance, |el| {
-                                el.shadow(lens::shadow(p, Frame::default()))
-                                    .child(lens::surface(p, Frame::default(), 0.))
-                            })
-                            .on_mouse_move(|_, w, _| w.refresh())
-                            .on_mouse_down(MouseButton::Left, move |e, w, cx| {
-                                press.grab(e.position, w, cx);
-                                cx.stop_propagation();
-                            })
-                            .on_mouse_up(MouseButton::Left, move |e, w, cx| {
-                                release.release(e.position, w, cx)
-                            })
+                        d.when(self.kind == Style::Appearance, |el| {
+                            el.with_feedback(p.feedback())
+                        })
+                        .when(self.kind != Style::Appearance, |el| {
+                            el.shadow(lens::shadow(p, Frame::default()))
+                                .child(lens::surface(p, Frame::default(), 0.))
+                        })
+                        .on_mouse_move(|_, w, _| w.refresh())
+                        .on_mouse_down(MouseButton::Left, move |e, w, cx| {
+                            press.grab(e.position, w, cx);
+                            cx.stop_propagation();
+                        })
+                        .on_mouse_up(MouseButton::Left, move |e, w, cx| {
+                            release.release(e.position, w, cx)
+                        })
                     })
                     .when(!p.glass, |d| {
                         d.bg(if open {
@@ -919,7 +921,7 @@ impl<A: Clone + 'static> RenderOnce for Button<A> {
                         } else {
                             p.control()
                         })
-                        .child(p.feedback())
+                        .with_feedback(p.feedback())
                     })
                     .when(focused || !p.glass, |d| {
                         d.child(

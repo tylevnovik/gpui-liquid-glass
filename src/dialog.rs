@@ -165,11 +165,18 @@ impl<T> Dialog<T> {
                 .justify_center()
                 .h(px(40.))
                 .rounded(p.radius(8., 20.))
-                .bg(fill)
-                .border_2()
-                .border_color(transparent_black())
-                .focus(|s| s.border_color(rgb(if primary { p.ink } else { p.blue })))
-                .child(if primary {
+                .when(!primary || !p.glass, |d| d.bg(fill))
+                .focus(|s| {
+                    s.shadow(vec![
+                        BoxShadow::new(
+                            px(0.),
+                            px(0.),
+                            rgb(if primary { p.ink } else { p.blue }).into(),
+                        )
+                        .spread_radius(px(2.)),
+                    ])
+                })
+                .with_feedback(if primary {
                     p.primary_feedback()
                 } else {
                     p.feedback()
@@ -203,8 +210,7 @@ impl<T> Dialog<T> {
             .top(px(10. * (1. - lift) + 6. * out * out))
             .w(px(334.))
             .p(px(13.))
-            .rounded(p.radius(14., 28.))
-            .bg(p.material(Glass::Frosted, rgb(p.sheet)))
+            .glass_surface(p, Glass::Frosted, p.radius(14., 28.), rgb(p.sheet))
             .shadow(notice::shadow(p))
             .when(!p.glass, |d| d.border_1().border_color(p.stroke()))
             .child(

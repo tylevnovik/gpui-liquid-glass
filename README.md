@@ -2,7 +2,7 @@
 
 **An Apple Liquid Glass–inspired design system for native Windows applications, built with Rust and GPUI.**
 
-[简体中文](README.zh-CN.md) · [Windows x64 · v0.2.0](https://github.com/tylevnovik/gpui-liquid-glass/releases/download/v0.2.0/gpui-liquid-glass-v0.2.0-windows-x86_64.zip) · [Run the Playground](#run-the-playground) · [Build an app](docs/integration.md) · [59 interactive examples](docs/uikit.md) · [Agent guide](AGENTS.md)
+[简体中文](README.zh-CN.md) · [Windows x64 · v0.3.0](https://github.com/tylevnovik/gpui-liquid-glass/releases/download/v0.3.0/gpui-liquid-glass-v0.3.0-windows-x86_64.zip) · [Run the Playground](#run-the-playground) · [Build an app](docs/integration.md) · [59 interactive examples](docs/uikit.md) · [Agent guide](docs/agent.md) · [Frame costs](docs/performance.md)
 
 <picture>
   <source media="(prefers-reduced-motion: reduce)" srcset="docs/media/playground.png">
@@ -17,7 +17,7 @@ This is an independent implementation for Windows. It uses its own shaders and s
 
 ## Run the Playground
 
-**Portable build · v0.2.0** · [Download the ZIP](https://github.com/tylevnovik/gpui-liquid-glass/releases/download/v0.2.0/gpui-liquid-glass-v0.2.0-windows-x86_64.zip) and compare its [SHA-256](https://github.com/tylevnovik/gpui-liquid-glass/releases/download/v0.2.0/gpui-liquid-glass-v0.2.0-windows-x86_64.zip.sha256). Extract the folder and open `glass-playground.exe`. The same folder contains `files.exe`, `receipt_scanner.exe`, `ranked_bars.exe` and `quick_start.exe`. The portable executables are unsigned. No Rust installation or account is required.
+**Portable build · v0.3.0** · [Download the ZIP](https://github.com/tylevnovik/gpui-liquid-glass/releases/download/v0.3.0/gpui-liquid-glass-v0.3.0-windows-x86_64.zip) and compare its [SHA-256](https://github.com/tylevnovik/gpui-liquid-glass/releases/download/v0.3.0/gpui-liquid-glass-v0.3.0-windows-x86_64.zip.sha256). Extract the folder and open `glass-playground.exe`. The same folder contains `files.exe`, `receipt_scanner.exe`, `ranked_bars.exe` and `quick_start.exe`. The portable executables are unsigned. No Rust installation or account is required.
 
 **From source** · Use Windows x64, Rust stable for MSVC, Visual Studio C++ Build Tools and a Windows SDK with `fxc.exe`. Run these commands from PowerShell.
 
@@ -53,6 +53,10 @@ The app respects Windows animation and transparency settings by default. If the 
 
 ## Build something with it
 
+Choose a source example by the hardest interaction. The [schedule](examples/planner/main.rs) handles conflicting selections and totals across filters. The [reader](examples/workspace/main.rs) supports independent favorites and a compact back path. The [editor](examples/settings/main.rs) separates live drafts from applied values. All three include state tests and native replays. See the [task guide](docs/agent.md) and [tested acceptance example](docs/acceptance.md). The v0.3.0 source checkout contains all four templates and the generator.
+
+![A two-day program with an independent selection total and a session detail](docs/media/planner.png)
+
 ```powershell
 # A single view with preview and commit
 cargo run --locked --example quick_start
@@ -66,14 +70,23 @@ cargo run --release --locked --example receipt_scanner
 # Count bars with click and keyboard selection
 cargo run --locked --example ranked_bars
 
-# A standalone Cargo project next to this checkout
-./scripts/new-app.ps1 ../my-glass-app -Name my-glass-app
+# Find one compiled example, then try a complete flow
+python -B scripts/find-ui.py "table sort" --code
+cargo run --locked --example workspace
+cargo run --locked --example settings
+cargo run --locked --example planner
+
+# A separate project. Choose planner, workspace, settings or quick (default).
+./scripts/new-app.ps1 ../my-glass-app -Name my-glass-app -Template planner
 cargo run --manifest-path ../my-glass-app/Cargo.toml
+../my-glass-app/check.ps1 -Native
 ```
 
 For an existing project, follow [the integration guide](docs/integration.md). The **consumer workspace root** must select the included `gpui_renderer_d3d11` patch. The generator takes care of both Cargo entries.
 
-### A reference app built from the repository alone
+### What fresh agents built
+
+A low-effort agent turned a reader into a festival guide with working search and compact navigation. It missed scheduling conflicts, date switching and minutes. Read the [scored study in Chinese](docs/blind-study.zh-CN.md) and the [English summary](docs/agent-review.md). The generator now distinguishes the starter smoke test from `./check.ps1 -Delivery`, which checks declared application tests and fresh frames.
 
 A coding agent with no previous conversation received the library, a quick example and guides, then built [Files](examples/files/README.md) without changing the library. It supports real directory navigation, six sort orders, live search, list and grid views, keyboard navigation and bounded text previews. [Read the test notes](docs/agent-review.md) or [run the replay](examples/files/replay.rs).
 

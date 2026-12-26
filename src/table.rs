@@ -121,15 +121,19 @@ impl DataTable {
         ((width / 126.) as usize).clamp(4, 9)
     }
     pub fn labels(&self, names: &[&str]) -> Div {
-        let mut d = self
-            .tr()
-            .rounded(self.p.radius(4., 10.))
-            .bg(self.p.shade(8));
+        let mut d = self.header_row();
         for n in names {
             d = d.child(text((*n).to_owned(), 12., self.p.muted).flex_1());
         }
         d
     }
+    /// A quiet heading. The first data row supplies the rule beneath it.
+    pub fn header_row(&self) -> Div {
+        self.tr().border_t_0()
+    }
+
+    /// The rule starts a record, so an optional detail belongs to the same
+    /// row and the last record needs no trailing line.
     pub fn tr(&self) -> Div {
         row()
             .flex_shrink_0()
@@ -138,7 +142,7 @@ impl DataTable {
             .py(px(5.))
             .px(px(8.))
             .w_full()
-            .border_b_1()
+            .border_t_1()
             .border_color(self.p.shade(15))
     }
     pub fn cell(&self, s: impl Into<SharedString>) -> Div {
@@ -167,25 +171,38 @@ impl DataTable {
             Direction::Ascending => " ↑",
             Direction::Descending => " ↓",
         };
+        let ink = if direction == Direction::Unsorted {
+            self.p.muted
+        } else {
+            self.p.blue
+        };
         control
             .flex_1()
             .min_w_0()
             .relative()
             .py(px(4.))
-            .px(px(3.))
+            .rounded(self.p.radius(5., 7.))
             .tooltip(move |w, cx| Tooltip::new(description.clone()).build(w, cx))
-            .child(self.p.row_feedback())
+            .with_feedback(self.p.row_feedback().confined())
             .child(
                 col()
                     .flex_1()
                     .min_w_0()
                     .gap(px(1.))
-                    .child(text(format!("{name}{arrow}"), 12.5, self.p.blue).line_clamp(2))
+                    .child(bold(format!("{name}{arrow}"), 12.5, ink).line_clamp(2))
                     .when_some(subtitle, |d, label| {
                         d.child(text(label, 11.5, self.p.muted).line_clamp(2))
                     }),
             )
     }
+    /// Secondary information aligned with the label after a disclosure icon.
+    pub fn detail(&self, value: impl Into<SharedString>, leading: f32) -> Div {
+        text(value, 12.5, self.p.muted)
+            .pl(px(8. + leading.max(0.)))
+            .pr(px(8.))
+            .line_height(px(19.))
+    }
+
     /// Keep the detail immediately under its parent row. Render it lazily.
     pub fn append(
         &self,
@@ -194,7 +211,9 @@ impl DataTable {
         expanded: bool,
         detail: impl FnOnce() -> Div,
     ) -> Div {
-        body.child(line).when(expanded, |d| d.child(detail()))
+        body.child(line).when(expanded, |d| {
+            d.child(col().w_full().flex_shrink_0().pb(px(10.)).child(detail()))
+        })
     }
 }
 

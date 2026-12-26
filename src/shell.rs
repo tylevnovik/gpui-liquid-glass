@@ -153,8 +153,7 @@ impl WindowShell {
                 // The focus animation grows equally on both sides. Keep the
                 // drag region and caption buttons fixed even at minimum width.
                 let lens = frame
-                    .rounded(px(18.))
-                    .bg(p.material(Glass::Regular, p.control()))
+                    .glass_surface(p, Glass::Regular, px(18.), p.control())
                     .px(px(6.))
                     .py(px(2.))
                     .with_spring(

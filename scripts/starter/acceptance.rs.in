@@ -1,0 +1,6 @@
+//! Add tests for the actual brief here. Import only the specific types used.
+//! A wildcard import from the host can bring GPUI's test macro into scope.
+//! Run cargo test and use each printed acceptance::name in acceptance.json.
+//!
+//! Test the state before the action, after success, and after cancellation.
+//! Native click and keyboard assertions belong in the app's replay.

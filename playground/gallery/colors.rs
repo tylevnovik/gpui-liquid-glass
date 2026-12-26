@@ -31,17 +31,26 @@ impl Gallery {
             .track_scroll(&self.document.scroll)
             .top_inset(64.);
             row().gap(px(10.)).child(well).child(
-                col().gap(px(2.)).child(bold(label, 13., p.ink)).child(text(
-                    format!(
-                        "#{:02X}{:02X}{:02X} · {:.0}%",
-                        (c.r * 255.).round() as u8,
-                        (c.g * 255.).round() as u8,
-                        (c.b * 255.).round() as u8,
-                        c.a * 100.
+                // The popover follows the well. Keep the centred pair stationary
+                // as hexadecimal digits and one- to three-digit percentages change.
+                col()
+                    .w(px(112.))
+                    .gap(px(2.))
+                    .child(bold(label, 13., p.ink))
+                    .child(
+                        text(
+                            format!(
+                                "#{:02X}{:02X}{:02X} · {:.0}%",
+                                (c.r * 255.).round() as u8,
+                                (c.g * 255.).round() as u8,
+                                (c.b * 255.).round() as u8,
+                                c.a * 100.
+                            ),
+                            12.,
+                            p.muted,
+                        )
+                        .whitespace_nowrap(),
                     ),
-                    12.,
-                    p.muted,
-                )),
             )
         };
         let angle = self.colors.angle * 360.;

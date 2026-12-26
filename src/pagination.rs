@@ -228,11 +228,11 @@ impl Pagination {
                     &change,
                 )
                 .relative()
-                .child(p.feedback())
-                .child(icon(glyph, 15., p.ink))
                 .size(px(29.))
                 .justify_center()
                 .rounded_full()
+                .with_feedback(p.feedback())
+                .child(icon(glyph, 15., p.ink))
                 .role(Role::Button)
                 .aria_label(label)
                 .tooltip(move |w, cx| Tooltip::new(label).build(w, cx))
@@ -350,7 +350,7 @@ impl Pagination {
                     .rounded_full()
                     .when(!p.glass, |d| d.bg(p.action_fill()))
                     .relative()
-                    .child(p.primary_feedback())
+                    .with_feedback(p.primary_feedback())
                     .on_mouse_down(MouseButton::Left, |_, w, _| w.prevent_default())
                     .child(icon(G::ArrowRight, 14., p.on_accent()))
                     .tooltip(move |w, cx| {
@@ -377,7 +377,7 @@ impl Pagination {
                         "Go to page"
                     })
                     .relative()
-                    .child(p.feedback())
+                    .with_feedback(p.feedback())
                     .child(text(if zh { "跳页" } else { "Jump" }, 12., p.ink))
                     .child(icon(G::ArrowRight, 13., p.muted))
                     .tooltip(move |w, cx| {

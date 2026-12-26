@@ -20,3 +20,17 @@ The initial guide did not explain programmatic input changes, retaining scroll p
 The quick example was simplified after the test. It now previews and commits a real background choice. It demonstrates local versus committed state in a single view. Files remains the larger example for input, data and navigation.
 
 [Run the checks](verification.md) · [Open the Files source](../examples/files/main.rs)
+
+## Repeatable consumer check · 2026-12-26
+
+The [current playbook](agent.md) covers a responsive reader, a preference editor, a two-day planner and a bilingual component lookup. The [consumer test](../scripts/test-starters.ps1) creates all four starters in new workspaces with spaces in their names, enables Chinese controls and exercises duplicate titles, a key shared with a button, long names and Unicode. It also tests an existing destination and accidental capture in a default build. The [finder test](../scripts/test-search.py) follows every page to a Rust method and checks the handler and input replay links.
+
+Use `./scripts/test-starters.ps1 -Native` on a Windows desktop. Quick emits two images. The reader verifies navigation and recovery in nine frames, the editor verifies draft isolation and decisions in five, and the default planner covers a full replacement across eleven. The script compiles the [documented acceptance test](acceptance.md) and exercises rejected and accepted submissions. The independent Files experiment above predates these starters.
+
+## Festival guide · 2026-12-26
+
+A single fresh agent (`gpt-5.6-luna`, low reasoning effort) received an isolated copy of the source tree, a weekend festival brief and environment directions. It had no earlier conversation, solution advice or rubric. It changed only the reader's records. Although three tests and an eight-frame replay of that version passed, a separate native probe demonstrated that a conflicting screening was added to two existing bookings immediately, with no decision point.
+
+The [predefined rubric and observed results](blind-study.zh-CN.md) gave the submission **61/100**. It preserved search, independent repeats, compact navigation and system appearance. Date controls, global totals and conflict resolution were missing. This prompted the decision-first guide, a planner using workshop data, optional Chinese controls and a distinction between starter checks and declared application evidence. First matches in the [targeted lookup checks](measurements/2026-12-26-finder.csv) rose from 11 to 30 out of 30.
+
+The evaluator then built a separate festival implementation from the planner. Its seven tests include an independent enumeration of 1,080 valid plans and 12,960 edits. A 16-frame replay verifies cancellation, replacement, repeat screenings and narrow layouts. These checks establish behavior for the example. Another fresh task would be needed to measure agent performance after the changes.

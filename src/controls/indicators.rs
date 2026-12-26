@@ -2,16 +2,50 @@
 use super::*;
 use std::f32::consts::{PI, TAU};
 
+fn elapsed() -> Duration {
+    static ZERO: std::sync::OnceLock<Instant> = std::sync::OnceLock::new();
+    let now = motion::now();
+    now.saturating_duration_since(*ZERO.get_or_init(|| now))
+}
+
 fn cycle(w: &Window, cx: &App) -> f32 {
     if cx.reduce_motion() {
         return 0.35;
     }
-    static ZERO: std::sync::OnceLock<Instant> = std::sync::OnceLock::new();
-    let now = motion::now();
     w.request_animation_frame();
-    now.saturating_duration_since(*ZERO.get_or_init(|| now))
-        .as_secs_f32()
-        .fract()
+    elapsed().as_secs_f32().fract()
+}
+
+fn spoke(elapsed: Duration) -> (usize, Duration) {
+    const STEP: u32 = 125_000_000;
+    let ns = elapsed.subsec_nanos();
+    (
+        (ns / STEP) as usize,
+        Duration::from_nanos((STEP - ns % STEP).into()),
+    )
+}
+
+fn activity_phase(w: &mut Window, cx: &mut App) -> usize {
+    if cx.reduce_motion() {
+        return 2;
+    }
+    // Only eight distinct pictures per second. Recompute from the clock on
+    // wake, so a late timer never slows the spinner or skips ahead on hover.
+    let (phase, wait) = spoke(elapsed());
+    let wake = w.use_state(cx, |_, _| None::<Task<()>>);
+    if wake.read(cx).is_none() {
+        wake.update(cx, |task, cx| {
+            let timer = cx.background_executor().timer(wait);
+            *task = Some(cx.spawn(async move |wake, cx| {
+                timer.await;
+                let _ = wake.update(cx, |task, cx| {
+                    *task = None;
+                    cx.notify();
+                });
+            }));
+        });
+    }
+    phase
 }
 
 fn polar(c: Point<Pixels>, r: f32, theta: f32) -> Point<Pixels> {
@@ -84,7 +118,7 @@ impl ActivityIndicator {
 impl RenderOnce for ActivityIndicator {
     fn render(self, w: &mut Window, cx: &mut App) -> impl IntoElement {
         let color = self.color.unwrap_or(Palette::get(cx).muted);
-        let phase = (cycle(w, cx) * 8.).floor() as usize;
+        let phase = activity_phase(w, cx);
         canvas(
             |_, _, _| (),
             move |b, _, w, _| {
@@ -164,34 +198,64 @@ impl ProgressView {
         self
     }
 }
+
+// Keep both caps inside the track while the unknown-duration band enters
+// and leaves. A rectangular overflow mask alone would cut both ends square.
+fn moving_band(phase: f32) -> std::ops::Range<f32> {
+    let head = phase * 1.34;
+    fraction(head - 0.34)..fraction(head)
+}
+
+fn progress_band(track: Bounds<Pixels>, span: &std::ops::Range<f32>) -> Bounds<Pixels> {
+    let mut band = track;
+    band.origin.x += track.size.width * span.start;
+    band.size.width = track.size.width * (span.end - span.start);
+    band
+}
+
 impl RenderOnce for ProgressView {
     fn render(self, w: &mut Window, cx: &mut App) -> impl IntoElement {
         let p = Palette::get(cx);
         let color = self.color.unwrap_or(p.blue);
         let value = self.value;
-        let bar = div().rounded_full().h_full().bg(rgb(color));
-        let fill = if let Some(v) = value {
+        let span = if let Some(v) = value {
             // Progress is a measurement. Interpolate without spring overshoot.
             let state = w.use_keyed_state(self.id.clone(), cx, |_, _| Slide::default());
             let displayed = state.update(cx, |s, _cx| s.follow(v * 1000., w, _cx) * 0.001);
-            bar.w(relative(fraction(displayed)))
+            0.0..fraction(displayed)
         } else if self.meter {
-            bar.w(px(0.))
+            0.0..0.0
         } else {
-            let phase = cycle(w, cx);
-            bar.absolute()
-                .top_0()
-                .w(relative(0.34))
-                .left(relative(phase * 1.34 - 0.34))
+            moving_band(cycle(w, cx))
         };
+        let bar = canvas(
+            |_, _, _| (),
+            move |track, _, w, _| {
+                let band = progress_band(track, &span);
+                if band.size.width <= px(0.) || band.size.height <= px(0.) {
+                    return;
+                }
+                let radius = track.size.height.min(track.size.width) * 0.5;
+                // A tiny fraction must not become a full dot or leak into
+                // the track's corners. Reveal just that slice of the track.
+                if band.size.width < track.size.height {
+                    w.with_content_mask(Some(ContentMask { bounds: band }), |w| {
+                        w.paint_quad(fill(track, rgb(color)).corner_radii(radius));
+                    });
+                } else {
+                    w.paint_quad(fill(band, rgb(color)).corner_radii(radius));
+                }
+            },
+        )
+        .absolute()
+        .inset_0();
         div()
             .relative()
             .w_full()
             .h(px(self.height))
             .rounded_full()
-            .overflow_hidden()
             .bg(self.track.unwrap_or_else(|| p.shade(30)))
-            .child(fill)
+            .child(bar)
             .id(self.id)
             .role(if self.meter {
                 Role::Meter
@@ -377,7 +441,7 @@ impl RenderOnce for Rating {
                     cx.notify()
                 }))
                 .on_click(move |_, w, cx| choose(&(if value == i { 0 } else { i }), w, cx))
-                .child(p.feedback())
+                .with_feedback(p.feedback())
                 .child(
                     canvas(
                         |_, _, _| (),
@@ -445,7 +509,36 @@ impl RenderOnce for Rating {
 
 #[cfg(test)]
 mod tests {
-    use super::fraction;
+    use super::{Bounds, Duration, fraction, moving_band, point, progress_band, px, spoke};
+    use gpui_kit::size;
+
+    #[test]
+    fn entering_and_leaving_progress_preserves_the_visible_length() {
+        let track = Bounds::new(point(px(14.), px(7.)), size(px(200.), px(8.)));
+        assert_eq!(progress_band(track, &(0.0..0.01)).size.width, px(2.));
+        assert_eq!(progress_band(track, &(0.0..1.0)), track);
+        for n in 0..=1_000 {
+            let phase = n as f32 / 1000.;
+            let span = moving_band(phase);
+            let band = progress_band(track, &span);
+            assert!(span.start >= 0. && span.end <= 1. && span.end >= span.start);
+            assert!(band.left() >= track.left() && band.right() <= track.right() + px(0.001));
+            let expected = (phase.min(1. - phase) * 1.34).min(0.34) * 200.;
+            assert!((band.size.width - px(expected)).abs() < px(0.001));
+        }
+    }
+    #[test]
+    fn spinner_wakes_only_for_a_changed_spoke_without_drift() {
+        for ms in 0..=2000 {
+            let (phase, wait) = spoke(Duration::from_millis(ms));
+            assert_eq!(phase, (ms % 1000 / 125) as usize);
+            assert_eq!(wait, Duration::from_millis(125 - ms % 125));
+        }
+        assert_eq!(
+            spoke(Duration::from_nanos(999_999_999)),
+            (7, Duration::from_nanos(1))
+        );
+    }
     #[test]
     fn progress_stays_in_the_unit_interval() {
         assert_eq!(fraction(f32::NAN), 0.);

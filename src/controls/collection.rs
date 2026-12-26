@@ -223,7 +223,7 @@ impl RenderOnce for CollectionView {
                             .aria_selected(selected)
                             .cursor_pointer()
                             .focus_visible(move |s| s.shadow(focus_ring(p.blue)))
-                            .child(p.row_feedback())
+                            .with_feedback(p.row_feedback())
                             .child(
                                 div()
                                     .relative()
@@ -453,7 +453,7 @@ impl RenderOnce for OutlineView {
                 .when(branch, |d| d.aria_expanded(open))
                 .focus_visible(move |s| s.shadow(focus_ring(p.blue)))
                 .cursor_pointer()
-                .child(p.row_feedback())
+                .with_feedback(p.row_feedback())
                 .child(indicator)
                 .child(
                     icon(

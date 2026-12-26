@@ -1,0 +1,37 @@
+# @name@ · @template@
+
+@first@
+
+## Match the brief first
+
+List each requested action, the state that proves it worked and how to undo or cancel it. Check whether the template already supports it. If new behavior is required, implement the state change and test it before polishing the layout. A change to sample records alone cannot implement a missing rule.
+
+把需求拆成可验证的动作。先实现最难的一条，再检查其余动作。中文阅读器或设置页在 `src/words.rs` 中核对 `CHINESE` 开关。最小示例的开关在 `src/main.rs`，排程默认中文。逐项检查标题、数据、搜索提示、筛选项、按钮、空态、错误提示和辅助名称。确认前保留原值，取消后核对原值，提交后核对实际受影响的记录。
+
+## Build one complete interaction
+
+1. Run `cargo run` to see the starting point. The workspace, settings and planner templates also accept `cargo run --release -- --full-motion` for a single preview.
+2. Search with `python -B "@library@/scripts/find-ui.py" "search"` or replace the query with a Chinese phrase or API. Open the reported function under `@library@`. [Choose a pattern](<@library@/docs/agent.md>) · [中文](<@library@/docs/agent.zh-CN.md>).
+3. Keep UI state in the view and domain rules in the app. Change the smallest relevant files. Preserve the root Cargo patch, both local paths and the optional capture feature. Import GPUI through `gpui_liquid_glass::gpui`.
+4. Use the [palette and layout defaults](<@library@/docs/design.md>). Keep a clear primary action, quiet reading surfaces and glass navigation. Use library controls and motion. Give each action a label, keyboard path and stable ID. Preserve focus and selection across filtering and resizing.
+5. Keep IO out of render. Handle loading, empty, error and retry wherever data can fail. Prevent repeated commits. Retain drafts on cancel or failure. Keep the existing gestures and the solid and reduced-motion paths.
+
+## Verify before handoff
+
+先核对用户要求，再交付。[可编译的测试和清单示例 / Copyable test and evidence map](<@library@/docs/acceptance.md>)。在 `src/acceptance.rs` 写应用自己的状态测试。在回放里用鼠标或按键触发动作，断言结果后截图。把预期、测试全名、截图名填入 `acceptance.json`，运行 `cargo fmt` 和 `./check.ps1 -Delivery`。必须另查未列入清单的需求。
+
+- `.\check.ps1 -Native` checks the starter. The first run creates Cargo.lock. Use synthetic fixtures.
+- Add a named `#[test]` in `src/acceptance.rs`. Import model types explicitly. Exercise the same action in `src/replay.rs`, assert the resulting state, then call `frame("confirmed", cx)?;` with your own frame name. Quick only has static frames `1060x720` and `720x500`.
+- In `acceptance.json` map each expected outcome to a passing test and a fresh PNG stem. Replace the example names below. Use the full name printed by `cargo test`. Include at least one application test beyond those shipped with the starter.
+
+```json
+[
+  {"expect":"Cancel keeps both selections","test":"acceptance::cancel_preserves_both","frame":"cancelled"}
+]
+```
+
+- Run `cargo fmt`, then `.\check.ps1 -Delivery`. It runs native checks, verifies only the declared test and frame references and writes `evidence.json`. Match the results against the entire original brief. Report missing behavior explicitly.
+- Inspect the saved images and the real window at both sizes. Try the longest label, last row, Tab, Enter and Esc. Check focus rings, text contrast, clipping and overlays. A screenshot alone cannot verify an action.
+- Report what ran, where the frames are, and what remains unverified. Without a desktop use `.\check.ps1` and explicitly report the missing native checks.
+
+[Component recipes](<@library@/docs/components.md>) · [Integration](<@library@/docs/integration.md>) · [Verification](<@library@/docs/verification.md>)

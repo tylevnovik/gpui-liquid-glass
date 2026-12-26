@@ -277,6 +277,9 @@ impl D3D11Renderer {
             subpixel_enhanced_contrast,
             is_bgr,
         } = self.font_rendering_params;
+        let glass_params = crate::glass::params(self.hwnd, glass);
+        #[cfg(feature = "test-support")]
+        let glass_params = crate::glass::profile::same_pointer(glass_params);
         update_buffer(
             device_context,
             self.globals.global_params_buffer.as_ref().unwrap(),
@@ -287,7 +290,7 @@ impl D3D11Renderer {
                 subpixel_enhanced_contrast,
                 is_bgr: is_bgr as u32,
                 depth_scale,
-                glass_params: crate::glass::params(self.hwnd, glass),
+                glass_params,
                 glass_optics: crate::glass::optics(),
                 _pad: [0; 2],
             }],
@@ -444,7 +447,9 @@ impl D3D11Renderer {
         let depth_scale = quad_depth_scale(scene.quads.len());
         // GPUI Liquid Glass: the opaque prepass would leak future quads into the background
         // of an earlier lens. Use painter's order for frames containing lenses.
-        let glass = scene.quads.iter().any(crate::glass::is_material)
+        use crate::glass::Pass;
+        let pass = crate::glass::pass(&scene.quads);
+        let sampled = matches!(pass, Pass::Sampled)
             && self
                 .resources
                 .as_mut()
@@ -455,6 +460,9 @@ impl D3D11Renderer {
                     self.width,
                     self.height,
                 );
+        let glass = sampled || matches!(pass, Pass::Procedural);
+        #[cfg(feature = "test-support")]
+        crate::glass::profile::begin(&self.resources.as_ref().context("resources missing")?.glass);
         self.pre_draw(
             &match background_appearance {
                 WindowBackgroundAppearance::Opaque => [1.0f32; 4],
@@ -501,7 +509,7 @@ impl D3D11Renderer {
                 PrimitiveBatch::Shadows(range) => self.draw_shadows(range.start, range.len()),
                 PrimitiveBatch::Quads(range) => {
                     quad_cursor += range.len() as u32;
-                    if glass {
+                    if sampled {
                         self.draw_materials(&scene.quads, range)
                     } else {
                         self.draw_quads(range.start, range.len())
@@ -555,6 +563,15 @@ impl D3D11Renderer {
     /// texture, maps it, and converts BGRA to RGBA.
     #[cfg(feature = "test-support")]
     pub fn render_to_image(
+        &mut self,
+        scene: &Scene,
+        background_appearance: WindowBackgroundAppearance,
+    ) -> Result<image::RgbaImage> {
+        crate::glass::profile::capture(|| self.render_and_read(scene, background_appearance))
+    }
+
+    #[cfg(feature = "test-support")]
+    fn render_and_read(
         &mut self,
         scene: &Scene,
         background_appearance: WindowBackgroundAppearance,
@@ -813,56 +830,22 @@ impl D3D11Renderer {
         )
     }
 
-    // Keep ordinary runs batched. Each lens sees only what was drawn before it,
-    // including earlier lenses in this very batch. The original indices keep depth.
-    fn draw_materials(&mut self, quads: &[Quad], range: Range<usize>) -> Result<()> {
-        let mut first = range.start;
-        let mut i = first;
-        while i < range.end {
-            if !crate::glass::is_lens(&quads[i]) {
-                i += 1;
-                continue;
-            }
-            self.draw_quads(first, i - first)?;
-            // Window::insert_quad splits rounded rectangles into an interior
-            // and four masked strips. All pieces need the same pristine image.
-            let mut lens = quads[i];
-            first = i + 1;
-            while first < range.end
-                && quads[first].bounds == lens.bounds
-                && quads[first].background == lens.background
-                && quads[first].border_color == lens.border_color
-                && first - i < 5
-                && quads[i..first].iter().all(|piece| {
-                    // Fractional corner insets may meet within a fraction of a pixel.
-                    let overlap = piece
-                        .content_mask
-                        .bounds
-                        .intersect(&quads[first].content_mask.bounds);
-                    overlap.size.width.0 < 0.01 || overlap.size.height.0 < 0.01
-                })
-            {
-                lens.content_mask.bounds = lens
-                    .content_mask
-                    .bounds
-                    .join(&quads[first].content_mask.bounds);
-                first += 1;
-            }
-            let resources = self.resources.as_ref().context("resources missing")?;
-            let context = &self
-                .devices
-                .as_ref()
-                .context("devices missing")?
-                .device_context;
-            let start = i;
-            i = first;
-            let Some(view) = resources.glass.capture(
-                context,
-                resources.render_target.as_ref().context("missing target")?,
-                &lens,
-            ) else {
-                continue;
+    // Never reorder draws. Independent copies can precede one instanced draw
+    // spanning both ordinary and sampling quads. Flush before a dependent read.
+    fn draw_materials(&self, quads: &[Quad], range: Range<usize>) -> Result<()> {
+        let resources = self.resources.as_ref().context("resources missing")?;
+        let context = &self
+            .devices
+            .as_ref()
+            .context("devices missing")?
+            .device_context;
+        let source = resources.render_target.as_ref().context("missing target")?;
+        let draw = |run: Range<usize>, texture: Option<&Option<ID3D11ShaderResourceView>>| {
+            let Some(view) = texture else {
+                return self.draw_quads(run.start, run.len());
             };
+            #[cfg(feature = "test-support")]
+            crate::glass::profile::draw();
             self.pipelines.quad_pipeline.draw_range_with_texture(
                 context,
                 slice::from_ref(view),
@@ -871,19 +854,71 @@ impl D3D11Renderer {
                     .as_ref()
                     .context("missing batch buffer")?,
                 slice::from_ref(&self.globals.sampler),
-                start as u32,
-                (first - start) as u32,
-            )?;
+                run.start as u32,
+                run.len() as u32,
+            )
+        };
+        let mut texture = None;
+        // The unbatched reference is compiled only for capture tests.
+        #[cfg(feature = "test-support")]
+        let reference = crate::glass::profile::reference();
+        #[cfg(not(feature = "test-support"))]
+        let reference = false;
+        let mut first = range.start;
+        let mut i = first;
+        while i < range.end {
+            let Some(halo) = crate::glass::margin(&quads[i]).filter(|&n| n > 0.) else {
+                i += 1;
+                continue;
+            };
+            // Window::insert_quad splits rounded rectangles into an interior
+            // and four masked strips. All pieces need the same pristine image.
+            let mut lens = quads[i];
+            let start = i;
+            i += 1;
+            while i < range.end
+                && quads[i].bounds == lens.bounds
+                && quads[i].background == lens.background
+                && quads[i].border_color == lens.border_color
+                && i - start < 5
+                && quads[start..i].iter().all(|piece| {
+                    // Fractional corner insets may meet within a fraction of a pixel.
+                    let overlap = piece
+                        .content_mask
+                        .bounds
+                        .intersect(&quads[i].content_mask.bounds);
+                    overlap.size.width.0 < 0.01 || overlap.size.height.0 < 0.01
+                })
+            {
+                lens.content_mask.bounds =
+                    lens.content_mask.bounds.join(&quads[i].content_mask.bounds);
+                i += 1;
+            }
+            let halo = if reference { halo.max(24.) } else { halo };
+            let Some(region) = resources.glass.region(&lens, halo) else {
+                draw(first..start, texture.take())?;
+                first = i;
+                continue;
+            };
+            if reference || !crate::glass::independent(&quads[first..start], &region) {
+                draw(first..start, texture.take())?;
+                first = start;
+            }
+            texture = Some(resources.glass.capture(context, source, region)?);
+            if reference {
+                draw(first..i, texture.take())?;
+                first = i;
+            }
         }
-        // This also draws batches consisting entirely of ordinary quads
-        // (for example, point markers painted after a chart path).
-        self.draw_quads(first, range.end - first)
+        draw(first..range.end, texture)
     }
 
-    fn draw_quads(&mut self, start: usize, len: usize) -> Result<()> {
+    fn draw_quads(&self, start: usize, len: usize) -> Result<()> {
         if len == 0 {
             return Ok(());
         }
+        #[cfg(feature = "test-support")]
+        crate::glass::profile::draw();
         let devices = self.devices.as_ref().context("devices missing")?;
         self.pipelines.quad_pipeline.draw_range(
             &devices.device_context,
@@ -1252,7 +1287,7 @@ struct GlobalParams {
     depth_scale: f32,
     glass_params: [f32; 4],
     _pad: [u32; 2],
-    glass_optics: [f32;4],
+    glass_optics: [f32; 4],
 }
 
 #[derive(Clone, Copy, Debug, Default)]

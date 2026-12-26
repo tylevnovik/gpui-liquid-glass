@@ -1,7 +1,7 @@
 //! Controlled inputs and navigation. Values belong to the host. Persistent
 //! per-element state is limited to gestures, focus, and animation.
 use crate::{
-    Glass, Palette, Tabs,
+    ControlStyle, Glass, Palette, Tabs,
     components::{bold, col, focus_ring, icon, row, tap, text, tint},
     motion::{self, Slide},
 };

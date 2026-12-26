@@ -13,7 +13,7 @@ const STRAIN: SpringConfig = SpringConfig::new(1444., 19., 1.);
 const WAVE: SpringConfig = SpringConfig::new(1089., 17., 1.);
 const CLARITY: SpringConfig = SpringConfig::new(625., 50., 1.);
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq)]
 pub struct Target {
     pub center: f32,
     pub length: f32,
@@ -44,6 +44,7 @@ pub struct Liquid {
 struct Body {
     time: Instant,
     target: Target,
+    settled: bool,
     center: SpringState,
     length: SpringState,
     sideways: SpringState,
@@ -75,6 +76,7 @@ impl Body {
         Self {
             time,
             target,
+            settled: true,
             center: still(target.center),
             length: still(target.length),
             sideways: still(target.sideways),
@@ -167,8 +169,13 @@ impl Body {
             | settle(&mut self.clarity, CLARITY, held, 0.003)
             | settle(&mut self.strain, tuning.spring(STRAIN), 0., 0.002)
             | settle(&mut self.wave, tuning.spring(WAVE), 0., 0.004);
+        self.settled = !moving;
+        (self.surface(), moving)
+    }
+
+    fn surface(&self) -> Surface {
         let speed = self.center.velocity / self.length.position.max(28.);
-        let surface = Surface {
+        Surface {
             center: self.center.position,
             length: self.length.position.max(1.),
             sideways: self.sideways.position,
@@ -177,8 +184,7 @@ impl Body {
             strain: self.strain.position.clamp(-0.16, 0.39),
             wave: (self.wave.position + 0.48 * (speed / 6.).tanh()).tanh(),
             pulse: (self.lift.velocity / 19.).tanh(),
-        };
-        (surface, moving)
+        }
     }
 }
 
@@ -195,15 +201,24 @@ impl Liquid {
     fn advance(&mut self, target: Target, now: Instant, reduced: bool) -> (Surface, bool) {
         let push = std::mem::take(&mut self.impulse);
         let release = self.release.take();
+        let target = if reduced {
+            Target {
+                sideways: 0.,
+                ..target
+            }
+        } else {
+            target
+        };
         let body = self.body.get_or_insert_with(|| Body::new(now, target));
+        // A sibling can keep repainting this rail. Preserve the timestamp of
+        // the last contact sample even on an idle frame. Never lose down/up
+        // impulses or the last coalesced pointer position.
+        if body.settled && body.target == target && !push && release.is_none() {
+            body.time = now;
+            return (body.surface(), false);
+        }
         if reduced {
-            *body = Body::new(
-                now,
-                Target {
-                    sideways: 0.,
-                    ..target
-                },
-            );
+            *body = Body::new(now, target);
         } else {
             body.advance(now, target, push, release, self.dynamics);
         }
@@ -232,6 +247,23 @@ mod tests {
             held,
             sideways: 0.,
         }
+    }
+
+    #[test]
+    fn a_stationary_hold_can_resume_dragging_after_sibling_repaints() {
+        let mut m = Liquid::default();
+        let start = Instant::now();
+        let held = target(15., true);
+        for i in 0..=200 {
+            let (s, busy) = m.advance(held, start + Duration::from_millis(i * 10), false);
+            assert!(!busy);
+            assert_eq!((s.center, s.glass, s.lift), (15., 1., 1.));
+        }
+        let end = start + Duration::from_millis(2016);
+        let (s, busy) = m.advance(target(58., true), end, false);
+        assert!(busy && s.center > 15. && s.strain > 0.);
+        let (s, busy) = m.advance(held, end, true);
+        assert!(!busy && s.center == 15. && s.strain == 0.);
     }
 
     #[test]

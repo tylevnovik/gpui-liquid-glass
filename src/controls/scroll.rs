@@ -9,6 +9,7 @@ pub struct ScrollView {
     label: SharedString,
     handle: ScrollHandle,
     content: AnyElement,
+    radius: Pixels,
 }
 impl ScrollView {
     pub fn new(
@@ -22,7 +23,14 @@ impl ScrollView {
             label: label.into(),
             handle: handle.clone(),
             content: content.into_any_element(),
+            radius: px(0.),
         }
+    }
+    /// Match the focus ring to a rounded host. Inset scrollable row content
+    /// separately, as the GPUI scroll mask itself is rectangular.
+    pub fn radius(mut self, radius: Pixels) -> Self {
+        self.radius = radius.max(px(0.));
+        self
     }
 }
 impl RenderOnce for ScrollView {
@@ -32,6 +40,7 @@ impl RenderOnce for ScrollView {
             label,
             handle,
             content,
+            radius,
         } = self;
         let state = w.use_keyed_state(id, cx, |_, _| motion::Glide::default());
         state.update(cx, |s, cx| s.tick(&handle, w, cx));
@@ -40,6 +49,7 @@ impl RenderOnce for ScrollView {
         let p = Palette::get(cx);
         let viewport = div()
             .size_full()
+            .rounded(radius)
             .id(id)
             .overflow_y_scroll()
             .track_scroll(&handle)
@@ -108,6 +118,7 @@ pub struct ScrollEdgeEffect {
     style: EdgeStyle,
     tint: Option<Rgba>,
     strength: f32,
+    radius: Pixels,
 }
 impl ScrollEdgeEffect {
     fn new(edge: u8, extent: f32) -> Self {
@@ -121,6 +132,7 @@ impl ScrollEdgeEffect {
             style: EdgeStyle::Soft,
             tint: None,
             strength: 1.,
+            radius: px(0.),
         }
     }
     pub fn top(extent: f32) -> Self {
@@ -147,6 +159,11 @@ impl ScrollEdgeEffect {
         self.strength = fraction(value);
         self
     }
+    /// Round just the two corners that meet the outer edge.
+    pub fn radius(mut self, radius: Pixels) -> Self {
+        self.radius = radius.max(px(0.));
+        self
+    }
 }
 impl RenderOnce for ScrollEdgeEffect {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
@@ -159,6 +176,30 @@ impl RenderOnce for ScrollEdgeEffect {
                 if self.strength == 0. {
                     return;
                 }
+                let r = self.radius;
+                let corners = Corners {
+                    top_left: if matches!(self.edge, 0 | 2) {
+                        r
+                    } else {
+                        px(0.)
+                    },
+                    top_right: if matches!(self.edge, 0 | 3) {
+                        r
+                    } else {
+                        px(0.)
+                    },
+                    bottom_left: if matches!(self.edge, 1 | 2) {
+                        r
+                    } else {
+                        px(0.)
+                    },
+                    bottom_right: if matches!(self.edge, 1 | 3) {
+                        r
+                    } else {
+                        px(0.)
+                    },
+                }
+                .clamp_radii_for_quad_size(bounds.size);
                 #[cfg(windows)]
                 if p.glass {
                     let bg = gpui_renderer_d3d11::glass::scroll_edge(
@@ -166,17 +207,20 @@ impl RenderOnce for ScrollEdgeEffect {
                         self.style == EdgeStyle::Hard,
                     )
                     .opacity(self.strength);
-                    w.paint_quad(fill(bounds, bg).border_color(wash));
+                    w.paint_quad(fill(bounds, bg).border_color(wash).corner_radii(corners));
                     return;
                 }
                 let _ = self.style;
-                w.paint_quad(fill(
-                    bounds,
-                    Rgba {
-                        a: self.strength,
-                        ..wash
-                    },
-                ));
+                w.paint_quad(
+                    fill(
+                        bounds,
+                        Rgba {
+                            a: self.strength,
+                            ..wash
+                        },
+                    )
+                    .corner_radii(corners),
+                );
             },
         )
         .absolute();

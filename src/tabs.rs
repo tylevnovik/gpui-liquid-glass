@@ -10,6 +10,7 @@ use crate::{
         Slide,
         liquid::{Liquid, Surface, Target},
     },
+    surfaces::metrics::SEGMENT_INSET,
 };
 use gpui_kit as gpui;
 use gpui_kit::base::A11yDisabledExt;
@@ -27,6 +28,7 @@ struct Slot {
 #[derive(Default)]
 struct Track {
     rail: Bounds<Pixels>,
+    cross: Slot,
     slots: Vec<Option<Slot>>,
     held: Option<f32>,
     grab: f32,
@@ -173,8 +175,8 @@ impl Tabs {
         let mut group = Self::new(
             id,
             row()
-                .p(px(3.))
-                .rounded(p.radius(9., 17.))
+                .p(px(SEGMENT_INSET))
+                .rounded(p.radius(6. + SEGMENT_INSET, 14. + SEGMENT_INSET))
                 .bg(p.shade(if p.dark { 22 } else { 16 })),
         );
         group.waiting = waiting;
@@ -200,7 +202,18 @@ impl Tabs {
                 move |_, w, cx| apply(&cmd, w, cx),
             );
         }
+        // An intrinsic grid shares the widest label's width across the row.
+        // No font estimates or second measurement pass are needed.
+        if let Ok(n @ 1..) = u16::try_from(group.items.len()) {
+            group.group = group.group.grid().grid_cols(n);
+        }
         group
+    }
+
+    /// Use the toolbar's material as the track. One surrounding rim is enough.
+    pub fn in_toolbar(mut self) -> Self {
+        self.group = self.group.p(px(2.)).bg(rgba(0));
+        self
     }
 
     /// Ignore pointer, keyboard and accessibility activation. The active item
@@ -224,8 +237,8 @@ impl Tabs {
             id,
             row()
                 .w_full()
-                .p(px(4.))
-                .rounded(p.radius(9., 22.))
+                .p(px(SEGMENT_INSET))
+                .rounded(p.radius(6. + SEGMENT_INSET, 17.5 + SEGMENT_INSET))
                 .bg(p.shade(if p.dark { 26 } else { 16 })),
         );
         group.waiting = waiting;
@@ -271,8 +284,8 @@ impl Tabs {
     pub fn strip(id: &'static str, p: Palette, waiting: bool) -> Self {
         let rail = row()
             .w_full()
-            .p(px(3.))
-            .rounded(p.radius(9., 32.))
+            .p(px(SEGMENT_INSET))
+            .rounded(p.radius(6. + SEGMENT_INSET, 100.))
             .bg(p.shade(if p.dark { 16 } else { 11 }));
         let mut group = Self::new(id, rail).tinted();
         group.waiting = waiting;
@@ -422,7 +435,7 @@ impl RenderOnce for Tabs {
             .detach();
             Track::default()
         });
-        let (hover, frame) = state.update(cx, |t, cx| {
+        let (hover, frame, cross) = state.update(cx, |t, cx| {
             if self.disabled {
                 t.hover = None;
                 t.cancel(cx);
@@ -466,21 +479,22 @@ impl RenderOnce for Tabs {
                 );
                 (motion, t.rail)
             });
-            (hover, frame)
+            (hover, frame, t.cross)
         });
         let mut thumb = div().absolute();
         let mut raised = div().absolute();
         let mut base = div().absolute().inset_0();
         let place = |d: Div, slot: Slot, depth: f32, shift: f32| {
-            let inset = (if vertical { 0. } else { 3. }) - depth;
-            let start = px(inset + shift);
-            let end = px(inset - shift);
+            // Use the same snapped cell for hit testing, hover, fill and lens.
+            // A tall bar and a compact segment need different cross margins.
+            let start = px(cross.start - depth + shift);
+            let span = px(cross.length + 2. * depth);
             let pos = px(slot.start);
             let size = px(slot.length);
             if vertical {
-                d.top(pos).h(size).left(start).right(end)
+                d.top(pos).h(size).left(start).w(span)
             } else {
-                d.left(pos).w(size).top(start).bottom(end)
+                d.left(pos).w(size).top(start).h(span)
             }
         };
         if let Some((slot, alpha)) = hover
@@ -502,8 +516,7 @@ impl RenderOnce for Tabs {
             let clear = if p.glass { body.glass } else { 0. };
             let lift = body.lift * if p.glass { 1. } else { 0.18 };
             let along = axis(point(rail.size.width, rail.size.height), vertical);
-            let across = axis(point(rail.size.width, rail.size.height), !vertical)
-                - if vertical { 0. } else { 6. };
+            let across = cross.length;
             let swell = if vertical { 10. } else { 14. };
             let length = body.length
                 + lift * swell
@@ -591,13 +604,25 @@ impl RenderOnce for Tabs {
                 // Use actual laid out cells. Badge widths, fractional DPI and
                 // optional headings must never change the release target.
                 let origin = axis(bounds[0].origin, vertical);
+                let cells = &bounds[3..3 + enabled.len()];
                 #[cfg(feature = "capture")]
-                crate::capture::record(self.id, &bounds[3..3 + enabled.len()], cx);
+                {
+                    crate::capture::record(self.id, cells, cx);
+                    crate::capture::record(&format!("{}-planes", self.id), &bounds[..3], cx);
+                }
                 geometry.update(cx, |t, _| {
                     t.rail = bounds[0];
-                    let slots = bounds
+                    let cross = cells
                         .iter()
-                        .skip(3)
+                        .zip(&enabled)
+                        .find(|(_, active)| **active)
+                        .map(|(b, _)| Slot {
+                            start: axis(b.origin - t.rail.origin, !vertical),
+                            length: axis(point(b.size.width, b.size.height), !vertical),
+                        })
+                        .unwrap_or_default();
+                    let slots = cells
+                        .iter()
                         .zip(&enabled)
                         .map(|(b, &enabled)| {
                             enabled.then_some(Slot {
@@ -611,7 +636,8 @@ impl RenderOnce for Tabs {
                             })
                         })
                         .collect::<Vec<_>>();
-                    if slots != t.slots {
+                    if slots != t.slots || cross != t.cross {
+                        t.cross = cross;
                         t.slots = slots;
                         w.request_animation_frame();
                     }
@@ -951,6 +977,10 @@ impl Switch {
                 point(px(centre), px(12.)),
                 size(px(width), px(height)),
             ));
+        #[cfg(feature = "capture")]
+        let rail = rail.on_children_prepainted(move |b, _, cx| {
+            crate::capture::record(&format!("{}-planes", self.id), &b, cx)
+        });
         let measured = state.clone();
         let release = state.clone();
         let change = self.change.clone();

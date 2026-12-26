@@ -17,65 +17,65 @@ macro_rules! catalog {
 }
 
 catalog! {
-    Charts, "Charts", ChartNoAxesCombined, "Data & insights", "bars lines heatmap matrix plot", "Compare weekday traffic. Hover to inspect a value, then click to keep it in view.";
-    Graph, "Graph view", Network, "Data & insights", "nodes edges links network canvas", "Follow a connection with the pointer, or use Tab and the arrow keys to explore.";
-    Metrics, "Metric cards", LayoutDashboard, "Data & insights", "totals summary change", "Choose a reporting period and select a figure to see how it changed.";
-    Timeline, "Timeline", Route, "Data & insights", "milestones event history", "Open a milestone for its notes. Reverse the order to start at the other end.";
-    Table, "Data table", ClipboardList, "Data & insights", "sort expand columns uitableview uitableviewcell", "Sort by a column, expand a route and switch column groups without losing the route.";
-    Pagination, "Pagination", BookOpen, "Data & insights", "page jump scrubber", "Select Jump to type a page or drag the rail. Escape keeps the current page.";
-    Split, "Split view", PanelRight, "Workspace", "panes master detail uisplitviewcontroller", "Scroll either pane independently. Use ↑ and ↓ to browse, Home and End to skip.";
-    Autocomplete, "Autocomplete", TextSearch, "Workspace", "combo suggestions chips", "Type a city, browse with ↑ and ↓, then press Enter. Click a chip to remove it.";
-    Form, "Form", ListChecks, "Workspace", "input validation submit grouped boxes", "Create a local task. Try saving an empty name to check the validation state.";
-    Menu, "Action menu", Layers, "Workspace", "pull-down commands uimenu uiaction pull down", "Run a command more than once. The trigger keeps its title after every action.";
-    Empty, "Empty state", Archive, "Workspace", "unavailable content placeholder uicontentunavailableview uicontentunavailableconfiguration", "Try a different reason for an empty collection, then use the suggested action.";
-    Shell, "Window shell", Laptop, "Workspace", "sidebar breadcrumb title bar uiwindow uiscene titlebar", "Collapse the component sidebar, follow the breadcrumb or search the collection.";
-    Buttons, "Buttons", MousePointer2, "Controls", "button styles plain tinted glass prominent symbol disabled destructive busy uicontrol uibutton buttonconfiguration uiaction", "Try the same action on a document and over a backdrop. Switch on Busy to block repeated actions.";
-    Stepper, "Stepper & rating", Star, "Controls", "increment decrement repeat stars feedback uistepper", "Hold either side to repeat. Shift changes ten at a time. Choose a star, or select it again to clear.";
-    Progress, "Progress & gauges", Gauge, "Controls", "spinner progress indicator activity rings circular meter uiactivityindicatorview uiprogressview", "Scrub the progress, run the transfer or pause it. Compare known progress with an operation of unknown length.";
-    Segments, "Segmented controls", BetweenHorizontalStart, "Controls", "segments tabs text icons locked disabled uisegmentedcontrol", "Slide between time periods. Press Esc before releasing to keep the current period. Try the icon segments, then lock both groups.";
-    Switches, "Sliders & switches", ToggleRight, "Controls", "knob volume mute slider switch toggle uiswitch uislider", "Drag to change the level. Press Esc during the drag to restore it. Mute keeps the previous level. No audio is played.";
-    Tabs, "Tab bar", PanelBottom, "Navigation", "badges destinations tabs navigation icon labels uitabbar uitabbaritem uitabbarcontroller", "Drag the selected tab to another destination. Try the compact inline layout and clear the badge.";
-    Bars, "Navigation & tools", PanelTop, "Navigation", "toolbar item groups path control navigation bar title breadcrumb uibaritem uibarbuttonitem uibarbuttonitemgroup uibarbuttonitemvisibilitypriority uitoolbar uinavigationbar uinavigationitem uinavigationcontroller", "Open a folder. Use Back or the path to return. Narrow the toolbar. Share stays visible while other commands move into More.";
-    Pages, "Page control", GalleryHorizontal, "Navigation", "carousel dots paging pages scrubbing uipagecontrol uipageviewcontroller", "Drag across the dots to preview a collection. Move outside and release to abandon the preview.";
-    Image, "Image view", Image, "Navigation", "image zoom fit cover pan preview pinch photo well uiimageview uipinchgesturerecognizer", "Double-click to zoom. Drag the enlarged artwork, use + or − to adjust, and press Esc to fit.";
-    Scrolling, "Scrolling tab bar", PanelBottom, "Navigation", "uiscrollview uiscrolledgeeffect hard soft fade blur accessory uitabbarcontroller minimize down compact expand tabs bottom bar uibarminimization uitabaccessory", "Scroll down to minimize the tab bar. Scroll up or tap the remaining tab to expand it. Advance the itinerary in either layout.";
-    Calendar, "Calendar", CalendarDays, "Pickers", "dates calendar month range multi select first weekday uicalendarview uicalendarselectionsingledate uicalendarselectionmultidate", "Pick a date or mark a range. Select the month name to jump. Use arrows to move and Enter to choose.";
-    Wheels, "Date & time", Clock3, "Pickers", "wheels picker date time clock minute interval hours period uidatepicker uipickerview", "Open the date, then drag a wheel or use the mouse wheel. Choose a minute interval or a 24-hour clock.";
-    Colors, "Color wells", Palette, "Pickers", "colors colour picker spectrum grid rgb opacity drag drop uicolorwell uicolorpickerviewcontroller uicolorpicker", "Click either color well to mix a gradient. Drag one color onto the other to match them.";
-    Fonts, "Font picker", Type, "Pickers", "type typography search family system text size font picker uifontpickerviewcontroller uifontdescriptor", "Open the family menu and type part of a name. Press ↑ or ↓ to preview a match, then Enter. Try local fonts or change the size.";
-    Photos, "Image picker", Image, "Pickers", "uiimagepickercontroller photo library thumbnails photos gallery album phpickerviewcontroller", "Choose a cover. Change the selection, then press Escape to keep the previous cover or Choose to apply the new one.";
-    Documents, "Document picker", FolderOpen, "Pickers", "uidocumentpickerviewcontroller file open save folder browse select multiple", "Try the system dialog. This demo keeps only the number of paths. Choosing a destination never creates a file.";
-    Picker, "Pop-up & popover", ChevronDown, "Pickers", "picker pop up button annotated choice hints metric p99 百分位 指标 nspopupbutton uibutton uimenu uiaction uipopoverpresentationcontroller", "Choose a metric. Each abbreviation has a Chinese explanation. Open How to read this for details, or hide one reading.";
-    Search, "Search & tokens", Search, "Text & input", "uisearchbar field chips filters scope cancel uisearchtextfield uisearchcontroller uisearchtoken", "Filter the collection by name, scope and tags. With an empty query, Backspace removes the last tag.";
-    Fields, "Text fields", TextCursorInput, "Text & input", "account password secure sign in username textarea text view validation edit uitextfield uitextview", "Use sample text only. Try an empty title, edit multiple lines and toggle the sample password. Nothing is sent.";
-    Code, "Digit entry", Hash, "Text & input", "otp pin code passcode digits verification uitextcontenttype onetimecode", "Enter six sample digits. Backspace edits, Delete clears, and Ctrl+V accepts one complete code.";
-    Formatting, "Text formatting", Highlighter, "Text & input", "text format bold italic underline highlight strike style attributes uitextformattingcoordinator uitextformattingviewcontroller", "Select words in the editor or use Select all. Combine styles, edit the text and compare the formatted preview.";
-    Paste, "Paste control", Clipboard, "Text & input", "uipastecontrol paste clipboard button files image text", "Switch the button label or the sample data. Paste counts items without displaying or keeping their contents. The default source is private to the demo.";
-    Labels, "Labels & boxes", ALargeSmall, "Text & input", "label title semantic type dynamic scale accessibility group box truncation uilabel uifont nsattributedstring", "Raise the reading size, switch alignment or limit the body to a single line. Use Copy to copy the entire paragraph.";
-    Keyboard, "Onscreen keyboard", Keyboard, "Text & input", "virtual keyboards numeric decimal phone qwerty email url uikeyboardtype keyboard input accessory", "Select a layout. Type a sample with the on-screen keys or your hardware keyboard. Done records the length only.";
-    Prefs, "Grouped list", SlidersHorizontal, "Lists & collections", "settings radio group disclosure checkbox switch section table inset grouped selection uitableview insetgrouped", "Pick a sound with the arrow keys. Expand Alerts to toggle channels individually or together.";
-    Edit, "Swipe & reorder", ArrowUpDown, "Lists & collections", "edit drag move actions delete undo swipe list table uicontextualaction uiswipeactionsconfiguration uitableview", "Drag a row to the left or press ← for actions. Reorder with the handle or Ctrl + ↑ / ↓. Esc cancels a drag.";
-    Refresh, "Pull to refresh", RefreshCw, "Lists & collections", "scroll view activity progress uirefreshcontrol pane news", "Scroll the feed. Drag down from the top to refresh, or focus it and press F5. Let go early to cancel.";
-    Grid, "Collection view", LayoutGrid, "Lists & collections", "grid collection multiselect pictures gallery thumbnails uicollectionview uicollectionviewcell", "Select a landscape. Shift extends the range, Ctrl toggles one item. Reverse the order or change tile size.";
-    Tree, "Outline view", ListTree, "Lists & collections", "tree hierarchy folders keyboard expand collapse uicollectionlayoutlistconfiguration nsdiffabledatasourcesnapshot", "Use a chevron to expand a folder. With a row focused, press → to open it or enter it, and ← to return.";
-    Well, "Image wells", ImagePlus, "Lists & collections", "images drag and drop paste preview imagewell choose uiimageview uidropinteraction", "Drag the sample image to the other well. Click either well to load the sample. Delete or Backspace clears a focused well.";
-    Alerts, "Alerts & notices", BellRing, "Presentation", "alert controller confirmation notifications error notice dialog uialertcontroller uialertaction", "Open the alert and try Enter before choosing an action. Use Tab or the arrow keys to choose, Esc to cancel. Try each notice.";
-    Sheets, "Sheets", PanelBottomOpen, "Presentation", "modal detent medium large resizable drawer sheet bottom drag presentation uisheetpresentationcontroller uipresentationcontroller", "Open the print options. Pull the handle up to expand, drag down to dismiss. Only Done commits changes.";
-    Actions, "Action sheets", PanelBottom, "Presentation", "actionsheet destructive menu alternate choices cancel uialertcontroller uialertaction", "Pin, archive or delete a sample draft. Click outside or choose Cancel to keep it unchanged.";
-    Activity, "Share & activities", Share, "Presentation", "activityviewcontroller copy favorite share panel uiactivityviewcontroller uiactivity uiactivityitemprovider", "Share a title with a local collection or mark it as a favorite. Only Copy title writes to your clipboard.";
-    Context, "Context menus", MousePointer2, "Presentation", "right click secondary commands submenu menu shortcuts shift f10 uicontextmenuinteraction uicontextmenuconfiguration uimenu uiaction uikeycommand", "Right-click the entry, press Shift + F10, or use More. Pick a destination with the arrows. Escape returns to the previous menu.";
-    EditMenu, "Edit menu", TextCursorInput, "Presentation", "copy cut paste edit menu selection text field uieditmenuinteraction uieditmenuconfiguration", "Right-click the title or press Shift + F10. Select All, then open the menu again to see the selection commands.";
-    BarMenu, "Menu bar", Menu, "Presentation", "command application window bar menu disabled keyboard uimenubuilder uimenusystem uimenu uiaction", "Select File to add a page. Move across headings or press ← or →. Try Undo and Redo, then change the cover using the View submenu.";
-    Inspector, "Inspector panel", PanelRightOpen, "Presentation", "panel document inspector hud supplementary nonmodal move uipresentationcontroller", "Open the inspector and change the selected scene. Drag its title or focus it and use the arrow keys. Home restores its position. Esc closes it.";
-    Stacks, "Stack view", SquareStack, "Layout", "uistackview alignment vertical horizontal spacing automatic equal distribution responsive layout boxes", "Arrange the shortcuts. Change direction, spacing or alignment, then add or remove a shortcut. Select any of them.";
-    Columns, "Column view", Columns3, "Layout", "files browser columns resizing hierarchy inspector navigation", "Browse a folder with the arrow keys. Drag a divider or adjust it with ← or →. Double-click to reset. Switch to Outline to keep your selection.";
-    Web, "Web view", Globe, "Layout", "wkwebview webkit webview2 local html reading pages help", "Browse the offline guide. Open in WebView2 to use the embedded HTML reader. Expand a note in the document. Return to Reader at any time.";
-    Lockups, "Image lockups", GalleryHorizontalEnd, "Layout", "focus card tvos caption poster icon header lockup", "Choose a landscape with the pointer or with Tab and Enter. Watch how the focused art and caption move together. Toggle the captions.";
-    Group, "Glass groups", Blend, "Materials", "container merge spacing liquid glass button group uiglasscontainereffect uiglasseffect", "Change the gap or merge distance. Switch to Separate, save a scene, then use the arrows to compare backgrounds.";
-    Effects, "Visual effects", Layers, "Materials", "uivisualeffectview blur tint vibrancy transparency uivisualeffect uiblureffect uivibrancyeffect uicoloreffect", "Drag the sliders to adjust a live backdrop. Compare the grid with and without blur.";
-    Viewer, "Large content", Accessibility, "Accessibility", "large content viewer interaction preview hold icons uilargecontentviewerinteraction uilargecontentvieweritem", "Hold a symbol until its name appears, then slide and release. Move off the bar to cancel. Hold F1 to preview the focused item.";
-    Ranking, "Ranked bars", ChartBar, "Community", "rank counts drill down comparison", "Change the sort direction. Select a habitat to see its count, including empty groups.";
-    Drop, "Drop zone", Import, "Community", "clipboard paste files images icon tabs drag uidropinteraction uidraginteraction uipasteconfiguration", "Drop files or paste an image. This demo counts items without opening them or storing names.";
+    Charts, "Charts", ChartNoAxesCombined, "Data & insights", "bars lines heatmap matrix plot series 图表 折线图 柱状图 热力图 矩阵", "Compare weekday traffic. Hover to inspect a value, then click to keep it in view.";
+    Graph, "Graph view", Network, "Data & insights", "nodes edges links network canvas graphscene 关系图 网络图 引用图 节点 连线 知识图谱", "Follow a connection with the pointer, or use Tab and the arrow keys to explore.";
+    Metrics, "Metric cards", LayoutDashboard, "Data & insights", "totals summary change 指标卡 统计卡 对比 概览 指标卡选中 指标卡圆角 漏色 metriccard::choice", "Choose a reporting period and select a figure to see how it changed.";
+    Timeline, "Timeline", Route, "Data & insights", "milestones event history 时间轴 时间线 历史 里程碑", "Open a milestone for its notes. Reverse the order to start at the other end.";
+    Table, "Data table", ClipboardList, "Data & insights", "table sort expand columns uitableview uitableviewcell column_groups 数据表 表格 排序 列组 展开行 表头 展开行分隔线 表格详情 datatable::detail datatable::header_row", "Sort by a column, expand a route and switch column groups without losing the route.";
+    Pagination, "Pagination", BookOpen, "Data & insights", "page jump scrubber editor seek 分页 翻页 跳页 页码", "Select Jump to type a page or drag the rail. Escape keeps the current page.";
+    Split, "Split view", PanelRight, "Workspace", "panes master detail uisplitviewcontroller virtual list uniform_list splitview::navigate 分栏 虚拟列表 窄屏 窄窗口 返回列表 响应式 键盘导航 长标题 滚动到底部 主从 详情 双栏 分栏详情 列表详情 双面板", "Scroll either pane independently. Use ↑ and ↓ to browse, Home and End to skip.";
+    Autocomplete, "Autocomplete", TextSearch, "Workspace", "combo suggestions chips 补全 联想 候选 搜索建议", "Type a city, browse with ↑ and ↓, then press Enter. Click a chip to remove it.";
+    Form, "Form", ListChecks, "Workspace", "input validation submit grouped boxes 表单 校验 验证 提交", "Create a local task. Try saving an empty name to check the validation state.";
+    Menu, "Action menu", Layers, "Workspace", "pull-down commands uimenu uiaction pull down action_menu choice 操作菜单 下拉菜单 命令菜单", "Run a command more than once. The trigger keeps its title after every action.";
+    Empty, "Empty state", Archive, "Workspace", "unavailable content placeholder uicontentunavailableview uicontentunavailableconfiguration empty_state empty results no matches 空状态 无匹配 零结果 清空筛选 无数据 无结果 空白页 重试", "Try a different reason for an empty collection, then use the suggested action.";
+    Shell, "Window shell", Laptop, "Workspace", "sidebar breadcrumb title bar uiwindow uiscene titlebar 窗口 标题栏 侧栏 侧边栏 外壳", "Collapse the component sidebar, follow the breadcrumb or search the collection.";
+    Buttons, "Buttons", MousePointer2, "Controls", "button styles plain tinted glass prominent symbol disabled destructive busy uicontrol uibutton buttonconfiguration uiaction actionbutton buttonstyle actionbutton::new 按钮 主按钮 禁用 忙碌 操作", "Try the same action on a document and over a backdrop. Switch on Busy to block repeated actions.";
+    Stepper, "Stepper & rating", Star, "Controls", "increment decrement repeat stars feedback uistepper 步进器 评分 星级 加减 步进器分界线", "Hold either side to repeat. Shift changes ten at a time. Choose a star, or select it again to clear.";
+    Progress, "Progress & gauges", Gauge, "Controls", "spinner progress indicator activity rings circular meter uiactivityindicatorview uiprogressview 进度条 加载 活动指示器 仪表盘 等待", "Scrub the progress, run the transfer or pause it. Compare known progress with an operation of unknown length.";
+    Segments, "Segmented controls", BetweenHorizontalStart, "Controls", "segments tabs text icons locked disabled uisegmentedcontrol tabs::segments tabs::icon_labels tabs::labels 日期切换 切换日期 分段选择 分段控件 分段按钮 切换选项 分段留白 滑块留白 选中块 tabs::in_toolbar", "Slide between time periods. Press Esc before releasing to keep the current period. Try the icon segments, then lock both groups.";
+    Switches, "Sliders & switches", ToggleRight, "Controls", "knob volume mute slider switch toggle uiswitch uislider 开关 滑块 滑杆 拖动 音量", "Drag to change the level. Press Esc during the drag to restore it. Mute keeps the previous level. No audio is played.";
+    Tabs, "Tab bar", PanelBottom, "Navigation", "badges destinations tab tabs navigation icon labels uitabbar uitabbaritem uitabbarcontroller tabitem 标签栏 导航标签 页签 选项卡 徽标", "Drag the selected tab to another destination. Try the compact inline layout and clear the badge.";
+    Bars, "Navigation & tools", PanelTop, "Navigation", "toolbar item groups path control navigation bar title breadcrumb uibaritem uibarbuttonitem uibarbuttonitemgroup uibarbuttonitemvisibilitypriority uitoolbar uinavigationbar uinavigationitem uinavigationcontroller baraction path_control 工具栏 导航栏 面包屑 路径 返回", "Open a folder. Use Back or the path to return. Narrow the toolbar. Share stays visible while other commands move into More.";
+    Pages, "Page control", GalleryHorizontal, "Navigation", "carousel dots paging pages scrubbing uipagecontrol uipageviewcontroller pagechange 轮播 分页指示器 圆点", "Drag across the dots to preview a collection. Move outside and release to abandon the preview.";
+    Image, "Image view", Image, "Navigation", "image zoom fit cover pan preview pinch photo well uiimageview uipinchgesturerecognizer 看图 图片预览 缩放 平移 图像 图片圆角", "Double-click to zoom. Drag the enlarged artwork, use + or − to adjust, and press Esc to fit.";
+    Scrolling, "Scrolling tab bar", PanelBottom, "Navigation", "uiscrollview uiscrolledgeeffect hard soft fade blur accessory uitabbarcontroller minimize down compact expand tabs bottom bar uibarminimization uitabaccessory 滚动 边缘渐隐 底栏 收起", "Scroll down to minimize the tab bar. Scroll up or tap the remaining tab to expand it. Advance the itinerary in either layout.";
+    Calendar, "Calendar", CalendarDays, "Pickers", "dates calendar month range multi select first weekday uicalendarview uicalendarselectionsingledate uicalendarselectionmultidate calendarevent 日历 日期范围 月历", "Pick a date or mark a range. Select the month name to jump. Use arrows to move and Enter to choose.";
+    Wheels, "Date & time", Clock3, "Pickers", "wheels picker date time clock minute interval hours period uidatepicker uipickerview timepicker wheelpicker 日期选择 时间选择 滚轮", "Open the date, then drag a wheel or use the mouse wheel. Choose a minute interval or a 24-hour clock.";
+    Colors, "Color wells", Palette, "Pickers", "colors colour picker spectrum grid rgb opacity drag drop uicolorwell uicolorpickerviewcontroller uicolorpicker 颜色 取色器 色板 拾色器 颜色选择器 悬停错位 色块跳动 调色板", "Click either color well to mix a gradient. Drag one color onto the other to match them.";
+    Fonts, "Font picker", Type, "Pickers", "type typography search family system text size font picker uifontpickerviewcontroller uifontdescriptor fontfamilies 字体 字体选择", "Open the family menu and type part of a name. Press ↑ or ↓ to preview a match, then Enter. Try local fonts or change the size.";
+    Photos, "Image picker", Image, "Pickers", "uiimagepickercontroller photo library thumbnails photos gallery album phpickerviewcontroller 图片选择 相册 选图", "Choose a cover. Change the selection, then press Escape to keep the previous cover or Choose to apply the new one.";
+    Documents, "Document picker", FolderOpen, "Pickers", "uidocumentpickerviewcontroller file open save folder browse select multiple 文件选择 文档选择 打开文件", "Try the system dialog. This demo keeps only the number of paths. Choosing a destination never creates a file.";
+    Picker, "Pop-up & popover", ChevronDown, "Pickers", "picker pop up button annotated choice hints metric p99 百分位 指标 nspopupbutton uibutton uimenu uiaction uipopoverpresentationcontroller progressview::meter 下拉选择 选择器 弹出框 气泡 浮层", "Choose a metric. Each abbreviation has a Chinese explanation. Open How to read this for details, or hide one reading.";
+    Search, "Search & tokens", Search, "Text & input", "uisearchbar field search search_field searchbar ctrl+f clear search chips filters scope cancel uisearchtextfield uisearchcontroller uisearchtoken 搜索 多条件搜索 搜索框 清空搜索 搜索栏 搜索词 筛选 标签筛选", "Filter the collection by name, scope and tags. With an empty query, Backspace removes the last tag.";
+    Fields, "Text fields", TextCursorInput, "Text & input", "account password secure sign in username textarea text view validation edit uitextfield uitextview text_field text_view credential_fields 文本框 输入框 密码 凭证 多行文本", "Use sample text only. Try an empty title, edit multiple lines and toggle the sample password. Nothing is sent.";
+    Code, "Digit entry", Hash, "Text & input", "otp pin code passcode digits verification uitextcontenttype onetimecode 验证码 数字输入 短码", "Enter six sample digits. Backspace edits, Delete clears, and Ctrl+V accepts one complete code.";
+    Formatting, "Text formatting", Highlighter, "Text & input", "text format bold italic underline highlight strike style attributes uitextformattingcoordinator uitextformattingviewcontroller formattedtext formattingbar 文本格式 富文本 排版 加粗", "Select words in the editor or use Select all. Combine styles, edit the text and compare the formatted preview.";
+    Paste, "Paste control", Clipboard, "Text & input", "uipastecontrol paste clipboard button files image text pastestyle 粘贴 剪贴板", "Switch the button label or the sample data. Paste counts items without displaying or keeping their contents. The default source is private to the demo.";
+    Labels, "Labels & boxes", ALargeSmall, "Text & input", "label title semantic type dynamic scale accessibility group box truncation uilabel uifont nsattributedstring labelstyle groupbox 标签 文本标签 分组框", "Raise the reading size, switch alignment or limit the body to a single line. Use Copy to copy the entire paragraph.";
+    Keyboard, "Onscreen keyboard", Keyboard, "Text & input", "virtual keyboards numeric decimal phone qwerty email url uikeyboardtype keyboard input accessory virtualkeyboard keyboardlayout 虚拟键盘 屏幕键盘 数字键盘 键帽 按键反馈", "Select a layout. Type a sample with the on-screen keys or your hardware keyboard. Done records the length only.";
+    Prefs, "Grouped list", SlidersHorizontal, "Lists & collections", "settings radio group disclosure checkbox switch section table inset grouped selection uitableview insetgrouped listsection listrow radiogroup 分组列表 设置 偏好 单选 复选 折叠", "Pick a sound with the arrow keys. Expand Alerts to toggle channels individually or together.";
+    Edit, "Swipe & reorder", ArrowUpDown, "Lists & collections", "edit drag move actions delete undo swipe list table uicontextualaction uiswipeactionsconfiguration uitableview editablelist editablerow 侧滑 删除 拖拽排序 重排 首尾行圆角 列表漏色", "Drag a row to the left or press ← for actions. Reorder with the handle or Ctrl + ↑ / ↓. Esc cancels a drag.";
+    Refresh, "Pull to refresh", RefreshCw, "Lists & collections", "scroll view activity progress uirefreshcontrol pane news 下拉刷新 重新加载", "Scroll the feed. Drag down from the top to refresh, or focus it and press F5. Let go early to cancel.";
+    Grid, "Collection view", LayoutGrid, "Lists & collections", "grid collection multiselect pictures gallery thumbnails uicollectionview uicollectionviewcell collectionitem selection 网格 集合 多选 宫格", "Select a landscape. Shift extends the range, Ctrl toggles one item. Reverse the order or change tile size.";
+    Tree, "Outline view", ListTree, "Lists & collections", "tree hierarchy folders keyboard expand collapse uicollectionlayoutlistconfiguration nsdiffabledatasourcesnapshot outlineitem 树形 树状目录 大纲 层级", "Use a chevron to expand a folder. With a row focused, press → to open it or enter it, and ← to return.";
+    Well, "Image wells", ImagePlus, "Lists & collections", "images drag and drop paste preview imagewell choose uiimageview uidropinteraction 图片框 缩略图 图片槽", "Drag the sample image to the other well. Click either well to load the sample. Delete or Backspace clears a focused well.";
+    Alerts, "Alerts & notices", BellRing, "Presentation", "alert controller confirmation notifications error notice dialog uialertcontroller uialertaction question dialog::open dialog::answer 确认 冲突 确认替换 确认弹窗 替换确认 取消确认 二次确认 弹窗 对话框 确认框 弹框 警告 提示 通知 toast", "Open the alert and try Enter before choosing an action. Use Tab or the arrow keys to choose, Esc to cancel. Try each notice.";
+    Sheets, "Sheets", PanelBottomOpen, "Presentation", "modal detent medium large resizable drawer sheet bottom drag presentation uisheetpresentationcontroller uipresentationcontroller 抽屉 编辑面板 草稿 底部面板", "Open the print options. Pull the handle up to expand, drag down to dismiss. Only Done commits changes.";
+    Actions, "Action sheets", PanelBottom, "Presentation", "actionsheet destructive menu alternate choices cancel uialertcontroller uialertaction sheetaction 操作表 动作面板 操作列表", "Pin, archive or delete a sample draft. Click outside or choose Cancel to keep it unchanged.";
+    Activity, "Share & activities", Share, "Presentation", "activityviewcontroller copy favorite share panel uiactivityviewcontroller uiactivity uiactivityitemprovider 分享 共享", "Share a title with a local collection or mark it as a favorite. Only Copy title writes to your clipboard.";
+    Context, "Context menus", MousePointer2, "Presentation", "right click secondary commands submenu menu shortcuts shift f10 uicontextmenuinteraction uicontextmenuconfiguration uimenu uiaction uikeycommand menucommand 右键菜单 上下文菜单", "Right-click the entry, press Shift + F10, or use More. Pick a destination with the arrows. Escape returns to the previous menu.";
+    EditMenu, "Edit menu", TextCursorInput, "Presentation", "copy cut paste edit menu selection text field uieditmenuinteraction uieditmenuconfiguration 编辑菜单 复制 全选", "Right-click the title or press Shift + F10. Select All, then open the menu again to see the selection commands.";
+    BarMenu, "Menu bar", Menu, "Presentation", "command application window bar menu disabled keyboard uimenubuilder uimenusystem uimenu uiaction menucommand 菜单栏 顶栏 菜单项", "Select File to add a page. Move across headings or press ← or →. Try Undo and Redo, then change the cover using the View submenu.";
+    Inspector, "Inspector panel", PanelRightOpen, "Presentation", "panel document inspector hud supplementary nonmodal move uipresentationcontroller 检查器 属性面板 浮动面板", "Open the inspector and change the selected scene. Drag its title or focus it and use the arrow keys. Home restores its position. Esc closes it.";
+    Stacks, "Stack view", SquareStack, "Layout", "uistackview alignment vertical horizontal spacing automatic equal distribution responsive layout boxes stackdistribution stackalignment 布局 堆栈 横排 竖排 自适应 间距", "Arrange the shortcuts. Change direction, spacing or alignment, then add or remove a shortcut. Select any of them.";
+    Columns, "Column view", Columns3, "Layout", "files browser columns resizing hierarchy inspector navigation 多列浏览 文件浏览 分隔条 列视图", "Browse a folder with the arrow keys. Drag a divider or adjust it with ← or →. Double-click to reset. Switch to Outline to keep your selection.";
+    Web, "Web view", Globe, "Layout", "wkwebview webkit webview2 local html reading pages help webstatus 网页 浏览器 内嵌页面 离线阅读", "Browse the offline guide. Open in WebView2 to use the embedded HTML reader. Expand a note in the document. Return to Reader at any time.";
+    Lockups, "Image lockups", GalleryHorizontalEnd, "Layout", "focus card tvos caption poster icon header lockup 封面 图文卡片 海报", "Choose a landscape with the pointer or with Tab and Enter. Watch how the focused art and caption move together. Toggle the captions.";
+    Group, "Glass groups", Blend, "Materials", "container merge spacing liquid glass button group uiglasscontainereffect uiglasseffect 玻璃组 融合 粘连 合并 变形", "Change the gap or merge distance. Switch to Separate, save a scene, then use the arrows to compare backgrounds.";
+    Effects, "Visual effects", Layers, "Materials", "uivisualeffectview blur tint vibrancy transparency uivisualeffect uiblureffect uivibrancyeffect uicoloreffect 材质 特效 模糊 折射 毛玻璃 液态玻璃", "Drag the sliders to adjust a live backdrop. Compare the grid with and without blur.";
+    Viewer, "Large content", Accessibility, "Accessibility", "large content viewer interaction preview hold icons uilargecontentviewerinteraction uilargecontentvieweritem 大字预览 放大 长按", "Hold a symbol until its name appears, then slide and release. Move off the bar to cancel. Hold F1 to preview the focused item.";
+    Ranking, "Ranked bars", ChartBar, "Community", "rank counts drill down comparison ranked_bars rankeditem 排名 排行榜 条形图 排名图", "Change the sort direction. Select a habitat to see its count, including empty groups.";
+    Drop, "Drop zone", Import, "Community", "clipboard paste files images icon tabs drag uidropinteraction uidraginteraction uipasteconfiguration drop_zone dropcontent 拖放 拖入 文件拖拽 放置区", "Drop files or paste an image. This demo counts items without opening them or storing names.";
 }
 
 impl Demo {
@@ -86,6 +86,38 @@ impl Demo {
             || name.contains(filter)
             || name.replace(' ', "").contains(filter)
             || self.section().to_lowercase().contains(filter)
+    }
+
+    // Put the section with an exact term first. Keep the rest searchable
+    // and the entries in each section together (e.g. Tab vs Data table).
+    fn matching(filter: String) -> impl Iterator<Item = Self> {
+        let mut pages = Self::ALL.iter().copied();
+        let mut hits = Vec::new();
+        if !filter.is_empty() {
+            hits.extend(pages.by_ref().filter(|page| page.matches_query(&filter)));
+            if let Some(preferred) = hits
+                .iter()
+                .copied()
+                .find(|page| {
+                    page.name()
+                        .split_ascii_whitespace()
+                        .next()
+                        .is_some_and(|word| word.eq_ignore_ascii_case(&filter))
+                })
+                .or_else(|| {
+                    hits.iter().copied().find(|page| {
+                        page.tags()
+                            .split_ascii_whitespace()
+                            .any(|tag| tag == filter)
+                    })
+                })
+            {
+                hits.sort_by_key(|page| {
+                    (page.section() != preferred.section(), *page != preferred)
+                });
+            }
+        }
+        pages.chain(hits)
     }
 
     #[cfg(feature = "capture")]
@@ -133,8 +165,14 @@ self.graph.build(p, scene, std::convert::identity,
             ),
             Self::Metrics => r#"let cards = MetricCard::new(p, width);
 cards.group()
-    .child(cards.item("Visits", visits, delta, p.blue))
-    .child(cards.item("Orders", orders, change, p.plus))"#
+    .child(cards.choice(tap("visits").aria_label("Visits"), 0, 2,
+        visits_selected.then_some(p.blue))
+        .child(cards.item("Visits", visits, delta, p.blue))
+        .on_click(cx.listener(Self::show_visits)))
+    .child(cards.choice(tap("orders").aria_label("Orders"), 1, 2,
+        (!visits_selected).then_some(p.plus))
+        .child(cards.item("Orders", orders, change, p.plus))
+        .on_click(cx.listener(Self::show_orders)))"#
                 .into(),
             Self::Timeline => r#"let mut log = Timeline::new(p).date_width(74.);
 for (date, title) in milestones {
@@ -143,9 +181,9 @@ for (date, title) in milestones {
 log.build()"#
                 .into(),
             Self::Table => r#"let grid = DataTable::new(p);
-let header = grid.header(tap("route"), sort_spec);
+let header = grid.header_row().child(grid.header(tap("route"), sort_spec));
 let line = grid.tr().child(grid.cell(route));
-grid.append(grid.table().child(header), line, open, || detail)"#
+grid.append(grid.table().child(header), line, open, || grid.detail(note, 0.))"#
                 .into(),
             Self::Pagination => format!(
                 r#"Pagination::new("pages", 997, self.offset, 8)
@@ -391,11 +429,7 @@ shell.overlay(p, &self.scroll, bar)"#
 
 impl Gallery {
     pub(super) fn matches(&self) -> impl Iterator<Item = Demo> + use<> {
-        let filter = self.filter.clone();
-        Demo::ALL
-            .iter()
-            .copied()
-            .filter(move |d| d.matches_query(&filter))
+        Demo::matching(self.filter.clone())
     }
 
     pub(super) fn rail(
@@ -830,6 +864,21 @@ mod tests {
     }
 
     #[test]
+    fn gallery_and_offline_finder_share_the_first_result() {
+        let cases = include_str!("../../docs/measurements/2026-12-26-finder.csv");
+        for line in cases.lines().skip(1) {
+            let mut columns = line.split(',');
+            let query = columns.next().unwrap();
+            let expected = columns.next().unwrap();
+            assert_eq!(
+                Demo::matching(query.to_lowercase()).next().map(Demo::name),
+                Some(expected),
+                "{query}"
+            );
+        }
+    }
+
+    #[test]
     fn find_controls_by_reference_name_or_usage() {
         use Demo::*;
         for (query, page) in [
@@ -862,13 +911,36 @@ mod tests {
             ("P99", Picker),
             ("百分位", Picker),
             ("RankedBars", Ranking),
+            ("表格", Table),
+            ("关系图", Graph),
+            ("分页", Pagination),
+            ("表单", Form),
+            ("搜索框", Search),
+            ("搜索", Search),
+            ("Search", Search),
+            ("Tab", Tabs),
+            ("Ctrl+F", Search),
+            ("Tabs::labels", Segments),
+            ("virtual list", Split),
+            ("窄屏", Split),
+            ("返回列表", Split),
+            ("无匹配", Empty),
+            ("确认替换", Alerts),
+            ("确认框", Alerts),
+            ("ActionButton", Buttons),
+            ("Tabs::icon_labels", Segments),
+            ("Tabs::in_toolbar", Segments),
+            ("指标卡选中", Metrics),
+            ("展开行分隔线", Table),
+            ("拾色器", Colors),
+            ("首尾行圆角", Edit),
+            ("键帽", Keyboard),
+            ("滑块留白", Segments),
+            ("图片圆角", Image),
+            ("ActivityIndicator", Progress),
         ] {
             let filter = query.to_lowercase();
-            assert_eq!(
-                Demo::ALL.iter().copied().find(|d| d.matches_query(&filter)),
-                Some(page),
-                "{query}"
-            );
+            assert_eq!(Demo::matching(filter).next(), Some(page), "{query}");
         }
     }
 }

@@ -62,7 +62,7 @@ impl Gallery {
             }),
         );
         let fields = &groups[current].columns;
-        let header = table.tr().bg(p.shade(8)).rounded(px(9.));
+        let header = table.header_row();
         #[cfg(feature = "capture")]
         let header =
             header.on_children_prepainted(|b, _, cx| glass::capture::record("sort", &b, cx));
@@ -113,12 +113,13 @@ impl Gallery {
                 if column == 0 {
                     let control = tap(("route", i))
                         .aria_label(PLACES[i])
+                        .aria_expanded(open)
                         .w_full()
                         .h(px(27.))
                         .gap(px(5.))
                         .rounded(px(8.))
                         .relative()
-                        .child(p.feedback())
+                        .with_feedback(p.row_feedback().confined())
                         .child(icon(
                             if open {
                                 Icon::ChevronDown
@@ -128,7 +129,7 @@ impl Gallery {
                             13.,
                             p.blue,
                         ))
-                        .child(text(PLACES[i], 12.5, p.blue))
+                        .child(text(PLACES[i], 12.5, if open { p.blue } else { p.ink }))
                         .on_click(cx.listener(move |s, _, _, cx| {
                             s.data.expanded = (!open).then_some(i);
                             cx.notify();
@@ -144,13 +145,17 @@ impl Gallery {
                 }
             }
             body = table.append(body, line, open, || {
-                form.callout(
-                    format!(
-                        "{}    {} stops · {} m of climbing · {} walkers",
-                        PLACES[i], values[1], values[2], values[4]
-                    ),
-                    p.blue,
-                )
+                let labels = ["km", "stops", "m of climbing", "min", "walkers", "% rating"];
+                let summary = (1..=values.len())
+                    .filter(|column| !fields.contains(&column))
+                    .map(|column| {
+                        let unit = labels[column - 1];
+                        let gap = if unit.starts_with('%') { "" } else { " " };
+                        format!("{}{gap}{unit}", values[column - 1])
+                    })
+                    .collect::<Vec<_>>()
+                    .join("  ·  ");
+                probe("route-detail", table.detail(summary, 13. + 5.))
             });
         }
         form.card().gap(px(16.)).child(tabs).child(body)
@@ -190,7 +195,7 @@ impl Gallery {
                     .rounded(p.radius(6., 13.))
                     .relative()
                     .when(active, |d| d.bg(tint(p.blue, 25)))
-                    .child(p.row_feedback())
+                    .with_feedback(p.row_feedback())
                     .child(icon(
                         Icon::Folder,
                         16.,
@@ -375,7 +380,7 @@ impl Gallery {
                         .px(px(10.))
                         .gap(px(9.))
                         .rounded(p.radius(6., 13.))
-                        .child(p.row_feedback())
+                        .with_feedback(p.row_feedback())
                         .child(icon(Icon::Folder, 19., p.blue))
                         .child(text(*name, 14., p.ink))
                         .child(gap())

@@ -120,11 +120,10 @@ impl Autocomplete {
             .p(px(6.))
             .gap(px(4.))
             .w(px(width))
-            .rounded(p.radius(8., 18.))
+            .glass_surface(p, Glass::Regular, p.radius(8., 18.), rgb(p.sheet))
             .border_1()
             .border_color(p.stroke())
             .relative()
-            .bg(p.material(Glass::Regular, rgb(p.sheet)))
             .when(p.glass, |d| {
                 d.child(
                     div()
@@ -195,7 +194,7 @@ impl Autocomplete {
                     })
                     .on_scroll(move |e, w, cx| scroll(e, w, cx))
                     .relative()
-                    .child(p.row_feedback())
+                    .with_feedback(p.row_feedback())
                     .child(
                         col()
                             .flex_1()

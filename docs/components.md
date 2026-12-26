@@ -2,6 +2,12 @@
 
 The public crate is `gpui_liquid_glass`. [Quick start](../examples/quick_start.rs) is the smallest runnable window. The callback owner holds the model and calls `cx.notify()` after a change.
 
+Start with [a schedule with conflict decisions](../examples/planner/view.rs), [a responsive reader](../examples/workspace/view.rs) or [a preference editor](../examples/settings/view.rs). Run `python -B scripts/find-ui.py "pagination" --code` to read one Gallery method. Search for `Dialog::open` to find the corresponding handler and replay. [Choosing a template](agent.md) · [中文](agent.zh-CN.md).
+
+**Selection across filters.** Store permanent IDs separately from the displayed rows. Compute totals over the entire selection and capture all affected IDs before requesting a decision. [Agenda::toggle](../examples/planner/model.rs) returns a pending change on conflict. [Planner::answer](../examples/planner/main.rs) applies it only after confirmation. [The replay](../examples/planner/replay.rs) verifies that a filter and a cancellation leave hidden selections intact.
+
+**Chinese UI.** Install `cx.set_global(gpui_liquid_glass::components::Labels::chinese())` in a single-language host for the library's common labels. Keep product vocabulary, placeholders, accessible names, plurals and recovery text together as in [the reader](../examples/workspace/words.rs). Review the labels in menus and zero-result states.
+
 Use the [full index](uikit.md) to find a control by UIKit name. The [public exports](../src/controls.rs) and [live examples](../playground/gallery/) cover selection, inputs, navigation, collection views, presentation and materials.
 
 See [the interactive gallery](gallery.md) for pagination, split panes, autocomplete, data tables, metric cards, command menus, timelines, charts, graphs, forms, empty states and native window layout. Every row there links the public type to the client that uses it.
@@ -141,6 +147,12 @@ cargo run --locked --features capture --example ranked_bars -- --verify captures
 ```
 
 ## Compose feedback
+
+Use the [shape rules](design.md#check-the-contour-in-code) for a custom control. Import `gpui_liquid_glass::ControlStyle`. Call `with_feedback` once after setting the four host corners. Use `p.feedback().confined()` for parts that already have a fill and `p.row_feedback().inset(px(4.))` for a separated row highlight. A free-standing glass primary button can use `p.primary_feedback()` to supply its elastic fill. Keep labels above that plane.
+
+Use `Tabs::segments(...).in_toolbar()` to share a toolbar's material. Reserve fixed space for a changing value adjacent to a `ColorWell`. The [gradient example](../playground/gallery/colors.rs) keeps both anchors still as the hexadecimal value and opacity change. The [picker](../src/controls/color.rs) paints its selection stroke without changing the flex grid.
+
+For an `ImageView` with zoom, give the host a bounded size. Its source can be a GPUI resource, a decoded image, encoded bytes or a custom loader. The zoomable path uses the window's asset cache for resources and encoded bytes. To supply your own cache, pass a decoded image or a custom loader. Only the source rectangle grows. The viewport keeps its original radius while panning.
 
 [The inspector](../playground/inspector.rs) writes a Rust snippet on an explicit click, updates its retained `Notice` and calls `cx.notify()`. [Its parent](../playground/main.rs) appends the resulting notice layer after the content. Append an active dialog last and forward its keys. [The presets view](../playground/presets.rs) keeps an action enum separate from the outgoing dialog pixels. Only a returned action can change state.
 

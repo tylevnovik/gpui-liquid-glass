@@ -31,6 +31,54 @@ fn palette(row: usize, col: usize) -> Rgba {
     .into()
 }
 
+const FIELD_RADIUS: f32 = 10.;
+const FIELD_HEIGHT: f32 = 190.;
+const FIELD_WIDTH: f32 = 288.;
+
+// The opaque field would cover an inset focus ring. Outset strokes also
+// keep the highlighted cell or marker fully visible at an endpoint.
+fn field_focus(ink: u32) -> Vec<BoxShadow> {
+    vec![
+        BoxShadow::new(px(0.), px(0.), rgb(ink).into()).spread_radius(px(3.)),
+        BoxShadow::new(px(0.), px(0.), rgb(0xffffff).into()).spread_radius(px(1.)),
+    ]
+}
+
+// Reuse the 96 sRGB swatches for painting and keyboard hit testing.
+static GRID: std::sync::LazyLock<[Rgba; 96]> =
+    std::sync::LazyLock::new(|| std::array::from_fn(|i| palette(i / 12, i % 12)));
+
+fn next_cell(i: usize, key: &str) -> Option<usize> {
+    let col = i % 12;
+    Some(match key {
+        "left" => i - usize::from(col > 0),
+        "right" => i + usize::from(col < 11),
+        "up" => i.saturating_sub(12).max(col),
+        "down" => (i + 12).min(84 + col),
+        "home" => 0,
+        "end" => 95,
+        _ => return None,
+    })
+}
+
+// A border on a flex cell changes the widths of all twelve columns in its row.
+// Inset strokes are paint only. A check distinguishes a choice from a hover.
+fn swatch_ring(chosen: bool) -> Vec<BoxShadow> {
+    let stroke = if chosen { 2. } else { 1. };
+    vec![
+        BoxShadow::new(px(0.), px(0.), tint(0x101014, 128).into())
+            .spread_radius(px(stroke + 1.))
+            .inset(),
+        BoxShadow::new(
+            px(0.),
+            px(0.),
+            tint(0xffffff, if chosen { 255 } else { 204 }).into(),
+        )
+        .spread_radius(px(stroke))
+        .inset(),
+    ]
+}
+
 fn swatch(value: Rgba, size: f32, p: Palette) -> Div {
     row()
         .size(px(size))
@@ -65,18 +113,29 @@ struct Spectrum {
     bounds: Bounds<Pixels>,
     original: Option<Rgba>,
     change: Option<Handler<Rgba>>,
+    // White, black and both red endpoints lose their horizontal coordinate in RGB.
+    hue: Option<f32>,
+    original_hue: Option<f32>,
 }
 impl Spectrum {
-    fn at(&self, at: Point<Pixels>, w: &mut Window, cx: &mut App) {
+    fn marker(&self, hsl: Hsla) -> f32 {
+        match self.hue {
+            Some(x) if hsl.s == 0. || (hsl.h == 0. && x == 1.) => x,
+            _ => hsl.h,
+        }
+    }
+    fn at(&mut self, at: Point<Pixels>, w: &mut Window, cx: &mut App) {
         let b = self.bounds;
         if let (Some(c), Some(apply)) = (self.original, &self.change) {
             let x = (at.x - b.left()) / b.size.width.max(px(1.));
             let y = (at.y - b.top()) / b.size.height.max(px(1.));
+            self.hue = Some(fraction(x));
             apply(&sample(x, y, c.a), w, cx)
         }
     }
     fn cancel(&mut self, w: &mut Window, cx: &mut App) {
         if let (Some(v), Some(change)) = (self.original.take(), &self.change) {
+            self.hue = self.original_hue;
             change(&v, w, cx);
         }
     }
@@ -106,57 +165,54 @@ impl ColorPicker {
         self.labels = labels;
         self
     }
-    fn grid(&self, w: &mut Window, cx: &mut App) -> Div {
+    fn grid(&self, p: Palette, w: &mut Window, cx: &mut App) -> Div {
         let id = self.id;
         let value = self.value;
         let chosen = rgb_value(value);
-        let nearest = (0..96)
-            .min_by(|a, b| {
-                let distance = |i: usize| {
-                    let c = palette(i / 12, i % 12);
-                    (value.r - c.r).powi(2) + (value.g - c.g).powi(2) + (value.b - c.b).powi(2)
-                };
-                distance(*a).total_cmp(&distance(*b))
-            })
-            .unwrap_or_default();
         let focus = w
             .use_keyed_state((id, 4usize), cx, |_, cx| cx.focus_handle())
             .read(cx)
             .clone();
         let select = self.change.clone();
-        let mut surface = col()
-            .w_full()
-            .h(px(190.))
-            .rounded(px(12.))
-            .overflow_hidden();
+        let mut surface = col().w_full().h(px(FIELD_HEIGHT)).rounded(px(FIELD_RADIUS));
         for y in 0..8 {
             let mut line = row().w_full().flex_1();
             for x in 0..12 {
                 let i = 12 * y + x;
-                let c = palette(y, x);
+                let c = GRID[i];
                 let on = rgb_value(c) == chosen;
                 let focus = focus.clone();
                 let choose = select.clone();
                 line = line.child(
                     div()
                         .flex_1()
+                        .min_w_0()
                         .h_full()
+                        .relative()
                         .cursor_pointer()
                         .bg(c)
+                        .when(y == 0 && x == 0, |d| d.rounded_tl(px(FIELD_RADIUS)))
+                        .when(y == 0 && x == 11, |d| d.rounded_tr(px(FIELD_RADIUS)))
+                        .when(y == 7 && x == 0, |d| d.rounded_bl(px(FIELD_RADIUS)))
+                        .when(y == 7 && x == 11, |d| d.rounded_br(px(FIELD_RADIUS)))
                         .id(("swatch", i))
                         .role(Role::GridCell)
                         .aria_label(hex(c))
                         .aria_selected(on)
-                        .when(on, |d| {
-                            d.rounded(px(4.)).border_2().border_color(rgb(
-                                if Hsla::from(c).l > 0.65 {
-                                    0x151517
-                                } else {
-                                    0xffffff
-                                },
-                            ))
-                        })
-                        .hover(|s| s.rounded(px(4.)).border_2().border_color(rgb(0xffffff)))
+                        .when_else(
+                            on,
+                            |d| {
+                                let bright = c.r * 0.299 + c.g * 0.587 + c.b * 0.114 > 0.56;
+                                d.shadow(swatch_ring(true)).child(
+                                    row().absolute().inset_0().justify_center().child(icon(
+                                        Symbol::Check,
+                                        15.,
+                                        if bright { 0x151517 } else { 0xffffff },
+                                    )),
+                                )
+                            },
+                            |d| d.hover(|s| s.shadow(swatch_ring(false))),
+                        )
                         .on_click(move |_, w, cx| {
                             w.focus(&focus, cx);
                             choose(&Rgba { a: value.a, ..c }, w, cx)
@@ -176,32 +232,42 @@ impl ColorPicker {
                 .aria_label(self.labels[0])
                 .track_focus(&focus)
                 .tab_stop(true)
-                .focus_visible(|s| s.shadow(focus_ring(0x147be8)))
+                .focus_visible(|s| s.shadow(field_focus(p.blue)))
                 .on_key_down(move |e, w, cx| {
-                    let next = match e.keystroke.key.as_str() {
-                        "left" => nearest.saturating_sub(1),
-                        "right" => (nearest + 1).min(95),
-                        "up" => nearest.saturating_sub(12),
-                        "down" => (nearest + 12).min(95),
-                        "home" => 0,
-                        "end" => 95,
-                        _ => return,
+                    // A free-form RGB value may not match any swatch. Find
+                    // the nearest one only on a key event, never per frame.
+                    let nearest = GRID
+                        .iter()
+                        .enumerate()
+                        .map(|(i, c)| {
+                            let d = (value.r - c.r).powi(2)
+                                + (value.g - c.g).powi(2)
+                                + (value.b - c.b).powi(2);
+                            (i, d)
+                        })
+                        .min_by(|a, b| a.1.total_cmp(&b.1))
+                        .unwrap()
+                        .0;
+                    let Some(next) = next_cell(nearest, e.keystroke.key.as_str()) else {
+                        return;
                     };
-                    select(
-                        &Rgba {
-                            a: value.a,
-                            ..palette(next / 12, next % 12)
-                        },
-                        w,
-                        cx,
-                    );
+                    if next != nearest || rgb_value(GRID[next]) != chosen {
+                        select(
+                            &Rgba {
+                                a: value.a,
+                                ..GRID[next]
+                            },
+                            w,
+                            cx,
+                        );
+                    }
                     cx.stop_propagation();
                     w.prevent_default()
                 }),
         )
     }
 
-    fn spectrum(&self, w: &mut Window, cx: &mut App) -> Div {
+    fn spectrum(&self, p: Palette, w: &mut Window, cx: &mut App) -> Div {
         let id = self.id;
         let state = w.use_keyed_state((id, 8usize), cx, |w, cx: &mut Context<Spectrum>| {
             cx.observe_window_activation(w, |s, w, cx| {
@@ -216,23 +282,28 @@ impl ColorPicker {
         let measure = state.clone();
         let value = self.value;
         let hsl = Hsla::from(value);
+        let x = state.read(cx).marker(hsl);
         let bands = row()
             .absolute()
             .inset_0()
-            .rounded(px(11.))
-            .overflow_hidden()
             .children((0..6).map(|i| {
-                div().flex_1().h_full().bg(linear_gradient(
-                    90.,
-                    linear_color_stop(hue(i as f32 / 6.), 0.),
-                    linear_color_stop(hue((i + 1) as f32 / 6.), 1.),
-                ))
+                div()
+                    .flex_1()
+                    .h_full()
+                    .when(i == 0, |d| d.rounded_l(px(FIELD_RADIUS)))
+                    .when(i == 5, |d| d.rounded_r(px(FIELD_RADIUS)))
+                    .bg(linear_gradient(
+                        90.,
+                        linear_color_stop(hue(i as f32 / 6.), 0.),
+                        linear_color_stop(hue((i + 1) as f32 / 6.), 1.),
+                    ))
             }))
             .child(
                 div()
                     .absolute()
                     .inset_0()
                     .bottom(relative(0.5))
+                    .rounded_t(px(FIELD_RADIUS))
                     .bg(linear_gradient(
                         180.,
                         linear_color_stop(rgb(0xffffff), 0.),
@@ -244,6 +315,7 @@ impl ColorPicker {
                     .absolute()
                     .inset_0()
                     .top(relative(0.5))
+                    .rounded_b(px(FIELD_RADIUS))
                     .bg(linear_gradient(
                         180.,
                         linear_color_stop(rgba(0), 0.),
@@ -252,7 +324,7 @@ impl ColorPicker {
             );
         let point = div()
             .absolute()
-            .left(relative(hsl.h))
+            .left(relative(x))
             .top(relative(1. - hsl.l))
             .ml(px(-9.))
             .mt(px(-9.))
@@ -266,14 +338,14 @@ impl ColorPicker {
         div().child(
             div()
                 .relative()
-                .h(px(190.))
+                .h(px(FIELD_HEIGHT))
                 .w_full()
                 .child(bands)
                 .child(point)
                 .on_children_prepainted(move |b, _, cx| {
                     measure.update(cx, |s, _| s.bounds = b[0]);
                     #[cfg(feature = "capture")]
-                    crate::capture::record(&format!("{id}-spectrum"), &b[..1], cx);
+                    crate::capture::record(&format!("{id}-spectrum"), &b, cx);
                 })
                 .id((id, 9usize))
                 .role(Role::Group)
@@ -281,13 +353,14 @@ impl ColorPicker {
                 .aria_value(hex(value))
                 .focusable()
                 .tab_stop(true)
-                .rounded(px(11.))
+                .rounded(px(FIELD_RADIUS))
                 .cursor_crosshair()
-                .focus_visible(|s| s.shadow(focus_ring(0x147be8)))
+                .focus_visible(|s| s.shadow(field_focus(p.blue)))
                 .on_mouse_down(
                     MouseButton::Left,
                     w.listener_for(&state, move |s, e: &MouseDownEvent, w, cx| {
                         s.original = Some(value);
+                        s.original_hue = s.hue;
                         s.at(e.position, w, cx);
                     }),
                 )
@@ -321,11 +394,9 @@ impl ColorPicker {
                         }
                         _ => return,
                     };
-                    change(
-                        &sample((hsl.h + dx).rem_euclid(1.), 1. - hsl.l + dy, value.a),
-                        w,
-                        cx,
-                    );
+                    let x = fraction(x + dx);
+                    s.hue = Some(x);
+                    change(&sample(x, 1. - hsl.l + dy, value.a), w, cx);
                     w.prevent_default();
                     cx.stop_propagation();
                 })),
@@ -339,7 +410,7 @@ impl ColorPicker {
             ("color-blue", "B", c.b, 0x007aff),
         ];
         col()
-            .h(px(190.))
+            .h(px(FIELD_HEIGHT))
             .justify_around()
             .children(
                 channels
@@ -394,8 +465,8 @@ impl RenderOnce for ColorPicker {
             }),
         );
         let main = match mode {
-            0 => self.grid(w, cx),
-            1 => self.spectrum(w, cx),
+            0 => self.grid(p, w, cx),
+            1 => self.spectrum(p, w, cx),
             _ => self.sliders(p),
         };
         let c = self.value;
@@ -403,10 +474,10 @@ impl RenderOnce for ColorPicker {
         let slider = crate::Slider::new("color-opacity", self.labels[3], c.a, move |&v, w, cx| {
             select(&Rgba { a: v, ..c }, w, cx)
         })
-        .width(284.)
+        .width(FIELD_WIDTH)
         .color(rgb_value(c));
         col()
-            .w(px(288.))
+            .w(px(FIELD_WIDTH))
             .gap(px(12.))
             .child(row().justify_center().child(head))
             .child(main)
@@ -417,7 +488,11 @@ impl RenderOnce for ColorPicker {
                     .child(bold(hex(c), 13., p.ink))
                     .child(crate::components::gap())
                     .child(text(self.labels[3], 13., p.muted))
-                    .child(bold(format!("{:.0}%", c.a * 100.), 13., p.ink)),
+                    .child(
+                        bold(format!("{:.0}%", c.a * 100.), 13., p.ink)
+                            .w(px(37.))
+                            .text_right(),
+                    ),
             )
             .child(slider)
             .id((id, 1usize))
@@ -480,7 +555,12 @@ impl RenderOnce for ColorWell {
         let picker = ColorPicker::new(id, color, move |c, w, cx| select(c, w, cx));
         let spectrum = canvas(
             |_, _, _| (),
-            |b, _, w, _| {
+            move |b, _, w, _| {
+                #[cfg(windows)]
+                if p.glass {
+                    w.paint_quad(fill(b, gpui_renderer_d3d11::glass::hue_ring()));
+                    return;
+                }
                 for i in 0..72 {
                     let angle = i as f32 * std::f32::consts::TAU / 72.;
                     let center = b.center() + point(px(angle.cos() * 16.), px(angle.sin() * 16.));
@@ -501,6 +581,7 @@ impl RenderOnce for ColorWell {
             .size(px(40.))
             .justify_center()
             .rounded_full()
+            .when(*state.read(cx), |d| d.shadow(focus_ring(p.blue)))
             .child(spectrum)
             .child(swatch(color, 25., p));
         let mut panel = Popover::new(
@@ -514,7 +595,7 @@ impl RenderOnce for ColorWell {
             }),
         )
         .trigger(trigger)
-        .width(322.)
+        .width(FIELD_WIDTH + if p.glass { 32. } else { 34. })
         .top_inset(self.inset);
         if let Some(scroll) = self.scroll {
             panel = panel.track_scroll(&scroll);
@@ -531,7 +612,23 @@ impl RenderOnce for ColorWell {
 
 #[cfg(test)]
 mod tests {
-    use super::{byte, hex, palette, sample};
+    use super::{byte, hex, next_cell, palette, sample};
+    #[test]
+    fn arrows_stay_in_the_same_row_or_column_at_all_four_edges() {
+        for i in 0..96 {
+            for key in ["left", "right"] {
+                let j = next_cell(i, key).unwrap();
+                assert_eq!(i / 12, j / 12);
+                assert!(i.abs_diff(j) <= 1);
+            }
+            for key in ["up", "down"] {
+                let j = next_cell(i, key).unwrap();
+                assert_eq!(i % 12, j % 12);
+                assert!(j < 96 && i.abs_diff(j) <= 12);
+            }
+        }
+    }
+
     #[test]
     fn grid_and_spectrum_preserve_their_limits() {
         assert_eq!(hex(palette(0, 0)), "#FFFFFF");

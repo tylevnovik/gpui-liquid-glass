@@ -14,6 +14,8 @@ cargo clippy --locked --all-targets --all-features -- -D warnings
 cargo clippy --locked --all-targets --no-default-features -- -D warnings
 cargo doc --locked --all-features --no-deps
 cargo build --release --locked --bins --examples
+python -B scripts/test-search.py
+./scripts/test-starters.ps1
 ```
 
 ## Native checks
@@ -25,6 +27,10 @@ cargo run --release --locked --features capture -- --verify captures/playground
 cargo run --release --locked --features capture --example files -- --verify captures/files
 cargo run --release --locked --features capture --example receipt_scanner -- --verify captures/receipt
 cargo run --release --locked --features capture --example ranked_bars -- --verify captures/ranked
+cargo run --release --locked --features capture --example workspace -- --verify captures/workspace
+cargo run --release --locked --features capture --example settings -- --verify captures/settings
+cargo run --release --locked --features capture --example planner -- --verify captures/planner
+./scripts/test-starters.ps1 -Native
 ```
 
 The [Playground checks](../playground/check/assertions.rs) dispatch GPUI pointer events to measured targets and check state and geometry. They cover grabbing, dragging and releasing a lens, switching shapes, crossing the resting point, cancelling a slider, keyboard movement, menu selection, dialog cancellation and confirmation, dark and light themes, solid fallback, reduced motion and a compact viewport. The shader check varies one parameter at a time and counts pixels that change inside the lens on a fixed grid. The result varies by display scale and GPU.
@@ -49,6 +55,14 @@ The [Web view replay](../playground/gallery/replay/web.rs) checks actual WebView
 
 The [Files replay](../examples/files/replay.rs) waits for real background work, checks selection and filtering, switches layouts, visits an empty directory and exercises the missing-folder error. It writes only test material in its output folder. The application itself reads local files and never invokes an external viewer.
 
+The [reader](../examples/workspace/replay.rs) and [preference editor](../examples/settings/replay.rs) test the starter flows at their initial and minimum sizes. Use `capture::fresh_output` to reserve a new directory. Use `capture::checked_click` to clear old measurements, redraw, check a target's minimum size and viewport position and send a complete gesture. Assert the resulting state. A target can still be clipped by an ancestor or covered by another layer. The reader checks the first and last selected rows against their list bounds. Wait for background state before `capture::settle`. That helper advances the library clock by 1.2 seconds and keeps it virtual for the rest of the replay. Use the wall-clock timer probe separately.
+
+The [planner replay](../examples/planner/replay.rs) checks two dates, stable totals across filters, a compact back path, the split breakpoint, cancellation by keyboard and pointer, and the exact entries after confirmation. The sample emits eleven frames. If the first day lacks three consecutive entries where only the middle overlaps both others, the replay reports a skip and emits eight frames. Review the skip before claiming conflict coverage.
+
+The [starter check](../scripts/test-starters.ps1) generates four independent Cargo applications. CI compiles the [documented Rust test](acceptance.md) and rejects empty lists, starter-only evidence, invalid file names, absent tests and ignored tests. With a desktop, add `-Native` to verify fresh output, including a rejection of an old frame.
+
+In the generated application use `./check.ps1 -Native` to exercise the starter. Use `./check.ps1 -Delivery` to run the application's declared checks. It verifies exact test names and PNG headers in a new directory, writes `evidence.json` and leaves semantic and visual review to the developer. [Review notes](agent-review.md) · [Blind study](blind-study.zh-CN.md).
+
 The [Receipt Scanner replay](../examples/receipt_scanner/replay.rs) uses `capture::run_with_config` to exercise the same custom title bar and window limits as the interactive example. It checks equal cell widths, drag reversal and cancellation, keyboard selection, validation, Escape dismissal, platform file drags after keyboard input, cancelled work and a completed sample. `capture::file_drop` injects one GPUI file event at a time. The paths are synthetic. The replay leaves the system clipboard, cursor and file picker alone. Inspect the day, night, compact, hover, progress, error and solid frames in the fresh output folder.
 
 To capture one ordinary example, use the standard host. The size is in logical pixels. The default is 1060 × 720 or the configured initial size for `run_with_config`. The output directory must exist.
@@ -65,6 +79,43 @@ try {
 
 A single-shot application exits after saving. For sequences use `capture::run` with an async callback as in Files. Its `resize`, `click`, `key`, `Pointer::dispatch` and `save_frame` functions can operate on the same window repeatedly. Wait for the model before saving asynchronous data. The helpers use GPUI events and read back this application's own window. The feature is opt-in.
 
+### Control geometry
+
+The [native geometry checks](../playground/gallery/replay/geometry.rs) run in `--verify`, `--gallery` and matching `--tour` pages. They compare the actual bounds and window pixels in both layouts. The separate backdrop comparison can match perfectly when both render paths draw the same layout mistake.
+
+```powershell
+try {
+    $env:GLASS_TOUR = 'Metric cards,Data table,Stepper,Progress & gauges,Segmented controls,Sliders,Tab bar,Image view,Color wells,Onscreen keyboard,Swipe & reorder'
+    cargo run --release --locked --features capture -- --tour captures/geometry
+    $env:GLASS_SOLID = '1'
+    cargo run --release --locked --features capture -- --tour captures/geometry-solid
+} finally {
+    $env:GLASS_TOUR = $null
+    $env:GLASS_SOLID = $null
+}
+```
+
+- Check the four settled insets, cell widths and selection bounds to within one device pixel after snapping. An intentional overshoot during a drag is allowed. Check the track centers of the switch and continuous slider separately.
+- With an unknown transfer total, sample six phases of the progress bar. Both ends must light up without filling their corners. Under reduced motion compare the entire center line on successive frames.
+- Sample inside the arcs against the flat surrounding page. Cover the first and last metric, a lifted list row at either end, an image after zoom and pan, and the bottom scroll edge. Sample the highlight near the seam of the stepper and the corner of a keyboard key.
+- Expand a table row and change column groups. Check that the indent under its disclosure has a continuous background and that there is space before the next separator.
+- The [color replay](../playground/gallery/replay/geometry/colors.rs) visits all 96 cells. Each move must leave all grid rectangles, both triggers, the mode rail and the opacity slider unchanged. Verify selected and hovered cells, keyboard focus, switching modes, alpha and the two ambiguous hue endpoints.
+
+### Windows geometry run on 2026-12-26
+
+Compare the same control at rest in both windows. At 175% the dark-window probes measured these **physical pixels** before and after the contour changes. The two widths gave the same measurements.
+
+| What to measure | Before | After |
+| --- | ---: | ---: |
+| First Chart segment, left / top / bottom | 7 / 5 / 5 | 7 / 7 / 7 |
+| First Home tab, left / top / bottom | 7 / 5 / 5 | 9 / 9 / 9 |
+| Yellow cell, initial / hover / selected | 42 / 47 / 48 | 42 / 42 / 42 |
+| Horizontal travel of the color well and the opacity rail during the same six states | 10 | 0 |
+
+The [design dimensions](design.md#working-dimensions) use logical pixels. Check the snapped bounds at the current scale. These physical measurements are examples for a specific scale.
+
+The full run wrote 208 PNGs and the solid gallery wrote 192 at each scale on one Windows machine. At both 175% desktop scaling and an effective 100% in a separate process, all 270 full-run and 246 solid-gallery comparisons passed. Each pair compares batched and separate draws of the **same version**. The geometry probes above separately test contours, layout and interaction.
+
 ## Reproduce the README film
 
 Install an FFmpeg build containing libx264 and libwebp_anim. Use a fresh directory with space for the intermediate PNGs. The command retains the frames for inspection.
@@ -77,6 +128,22 @@ Install an FFmpeg build containing libx264 and libwebp_anim. Use a fresh directo
 For a separate FFmpeg executable, supply `-Encoder 'path\to\ffmpeg.exe'`. The [driver](../playground/check/film.rs) steps the library animation clock by 1/60 second, draws the same controls, and adds a contact marker inside the application. It renders 1,801 frames over 30.02 seconds. The opening 180 frames make a three-second loop. The encoder creates a silent H.264 video, an animated WebP and a PNG poster.
 
 The second command records the [component film](media/components.mp4) in 1,469 frames over 24.48 seconds. Each cut opens a page through the sidebar. Dragging, release and menu changes use the regular view events.
+
+## Windows run for 0.3.0
+
+The release build was checked on Windows x64 with D3D11. Both sizes were exercised at 175% desktop scale and at an effective 100% using DPI compatibility mode for a separate process on the same machine.
+
+| Check | Observed result |
+| --- | --- |
+| Locked Rust tests | 105 default, 107 all features, 104 without default features. Strict Clippy passed for all three. |
+| Formatting and guides | Rust formatting, six component finder tests and documentation with warnings denied passed. |
+| Playground | All 59 pages at both widths. At each scale, 270 glass comparisons and 246 solid-gallery comparisons matched pixel for pixel. The four runs wrote 800 PNGs. |
+| [Control geometry](#control-geometry) | First and last items, pressed and dragged shapes, progress caps, disclosure rows and all 96 swatches passed in both layouts. |
+| Rendering and timers | 660 additional matched scenes. Reduced motion caused zero idle renders during the 350 ms observation. Long press, release and cancellation passed. |
+| Application captures | Files 11, Receipt Scanner 9, Ranked bars 2, Quick start 1, Workspace 9, Settings 5 and Planner 11. |
+| Portable ZIP | All five extracted programs opened on an isolated desktop, responded to a window message and exited normally. |
+
+The [frame cost guide](performance.md) separates performance measurements from intentional changes to shape and color. Same-frame comparisons use two render paths on the same build. They do not measure foreground display latency.
 
 ## Windows run for 0.2.0
 
@@ -115,5 +182,7 @@ The bundle includes the [WebView2 terms](licenses/webview2-LICENSE.txt), [SDK no
 Before publishing, extract to a fresh folder and open `glass-playground.exe`, `files.exe`, `quick_start.exe`, `receipt_scanner.exe` and `ranked_bars.exe` there. Check the Glass Playground, Files, Backdrop, Receipt Scanner and Observations windows and close each one normally. Repeat with the uploaded archive and compare its checksum.
 
 ## Renderer regression probes
+
+Follow the [frame cost guide](performance.md) for same-scene RGBA comparison, CPU and readback timing, allocation and draw budgets and real timer checks. `GLASS_CHECK_BACKDROP=1` adds a second draw for each capture and invalidates display timing comparisons.
 
 `--verify` opens two additional hidden D3D11 windows with 6:1 test strips. It samples a 135° ramp at three positions and checks coincident and reversed stops on both sides of the transition. It draws both surfaces, closes the second and samples the surviving surface again. This catches state left unbound on a shared context. The test does not measure driver memory usage or simulate device loss. See the [upstream fixes](../vendor/gpui_renderer_d3d11/README.md#upstream-fixes-on-the-030-abi).

@@ -259,14 +259,13 @@ impl Gallery {
         let mut group = group;
         for (i, (name, note, delta, _, color)) in entries.iter().copied().enumerate() {
             group = group.child(
-                tap(("figure", i))
-                    .flex_1()
-                    .min_w_0()
-                    .relative()
-                    .aria_label(name)
-                    .aria_selected(i == self.visuals.metric)
-                    .when(i == self.visuals.metric, |d| d.bg(tint(color, 19)))
-                    .child(p.row_feedback())
+                cards
+                    .choice(
+                        tap(("figure", i)).aria_label(name),
+                        i,
+                        entries.len(),
+                        (i == self.visuals.metric).then_some(color),
+                    )
                     .child(cards.item(name, note, delta, color))
                     .on_click(cx.listener(move |s, _, _, cx| {
                         s.visuals.metric = i;
@@ -274,11 +273,11 @@ impl Gallery {
                     })),
             );
         }
-        let (name, _, _, detail, color) = entries[self.visuals.metric];
+        let (name, _, _, detail, _) = entries[self.visuals.metric];
         form.stack().gap(px(16.)).child(periods).child(group).child(
             form.card()
                 .child(form.section(name))
-                .child(form.callout(detail, color)),
+                .child(text(detail, 13., p.muted)),
         )
     }
 
@@ -323,7 +322,7 @@ impl Gallery {
                 .relative()
                 .rounded(px(8.))
                 .px(px(8.))
-                .child(p.feedback())
+                .with_feedback(p.feedback().confined())
                 .child(bold(title, 13.5, p.ink))
                 .child(icon(
                     if open {

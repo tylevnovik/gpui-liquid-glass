@@ -217,6 +217,10 @@ impl RenderOnce for Slider {
                 point(px(x), px(16.)),
                 size(px(length), px(height)),
             ));
+        #[cfg(feature = "capture")]
+        let rail = rail.on_children_prepainted(move |b, _, cx| {
+            crate::capture::record(&format!("{id}-planes"), &b, cx)
+        });
 
         let measure = state.clone();
         div()

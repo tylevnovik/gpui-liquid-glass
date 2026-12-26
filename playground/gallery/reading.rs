@@ -25,10 +25,11 @@ impl Gallery {
     ) -> Div {
         let s = &self.reading;
         let width = width.min(558.);
+        let radius = p.radius(10., 26.);
         let entries = col()
             .w_full()
             .gap(px(12.))
-            .px(px(16.))
+            .px(radius.max(px(16.)))
             .pt(px(13.))
             .pb(px(148.))
             .child(bold(GROUPS[s.tab].1, 26., p.ink))
@@ -50,7 +51,8 @@ impl Gallery {
                         d.child(icon(Icon::CircleCheck, 20., p.blue))
                     })
             }));
-        let scroll = ScrollView::new("travel-read", "Travel log", &s.scroll, entries);
+        let scroll =
+            ScrollView::new("travel-read", "Travel log", &s.scroll, entries).radius(radius);
         let groups = GROUPS
             .into_iter()
             .enumerate()
@@ -87,6 +89,7 @@ impl Gallery {
                     cx.notify()
                 }),
             )
+            .edge_radius(radius)
             .accessory(acc);
         let tabs = match s.edge {
             0 => tabs.scroll_edge(glass::EdgeStyle::Soft, 21., 12.),
@@ -124,7 +127,7 @@ impl Gallery {
                     .h(px(
                         (f32::from(w.viewport_size().height) - 247.).clamp(330., 418.)
                     ))
-                    .rounded(p.radius(10., 26.))
+                    .rounded(radius)
                     .overflow_hidden()
                     .bg(p.panel())
                     .child(scroll)

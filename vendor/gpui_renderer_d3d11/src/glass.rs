@@ -1,6 +1,8 @@
 //! GPUI Liquid Glass — bounded, same-window D3D11 backdrop reads for GPUI 0.3.0.
 //! No desktop capture, staging texture or CPU readback in this path.
 use gpui::{Background, ColorSpace, Hsla, Quad, solid_background};
+#[cfg(feature = "test-support")]
+pub mod profile;
 use windows::Win32::{
     Foundation::{HWND, POINT},
     Graphics::{
@@ -32,6 +34,18 @@ const HUE: f32 = 0.59375;
 impl Material {
     pub fn background(self, dark: bool) -> Background {
         self.fill(dark, [0., 0.])
+    }
+
+    /// GPUI resets the corner radii on the interior of a rounded quad. The
+    /// background survives on all five pieces. For non-directional surfaces
+    /// carry the logical radius in the unused x channel, reserving zero for
+    /// the original material default. No change to the scene or buffer ABI.
+    pub fn rounded_background(self, dark: bool, radius: f32) -> Background {
+        if matches!(self, Self::Regular | Self::Sidebar | Self::Frosted) && radius.is_finite() {
+            self.fill(dark, [(1. + radius.clamp(0., 128.)) / 129., 0.])
+        } else {
+            self.background(dark)
+        }
     }
 
     /// Post-process the button label, using the menu's x channel for blur.
@@ -122,11 +136,14 @@ pub fn effect(radius: f32, saturation: f32) -> Background {
 
 /// Directional scroll edge. 0..=3 stand for top, bottom, left and right.
 /// The optional hard edge keeps the same blur up to its boundary.
-pub fn scroll_edge(side:u8, hard:bool)->Background{
-    solid_background(Hsla{
-        h:HUE,s:0.5+0.0125*side.min(3)as f32,
-        l:if hard{0.55}else{0.45},a:1.,
-    }).color_space(ColorSpace::Oklab)
+pub fn scroll_edge(side: u8, hard: bool) -> Background {
+    solid_background(Hsla {
+        h: HUE,
+        s: 0.5 + 0.0125 * side.min(3) as f32,
+        l: if hard { 0.55 } else { 0.45 },
+        a: 1.,
+    })
+    .color_space(ColorSpace::Oklab)
 }
 
 /// Merged circular controls. Position and count travel on a borderless quad.
@@ -135,6 +152,18 @@ pub fn group(dark: bool, spacing: f32) -> Background {
         h: HUE,
         s: 0.25 + 0.05 * spacing.clamp(0., 40.) / 40.,
         l: if dark { 0.45 } else { 0.55 },
+        a: 1.,
+    })
+    .color_space(ColorSpace::Oklab)
+}
+
+/// A continuous hue wheel on a single, non-sampling quad. The contact
+/// material uses L = 0.06–0.16 or 0.85–0.95, leaving 0.5 for this ring.
+pub fn hue_ring() -> Background {
+    solid_background(Hsla {
+        h: HUE,
+        s: 0.75,
+        l: 0.5,
         a: 1.,
     })
     .color_space(ColorSpace::Oklab)
@@ -151,18 +180,55 @@ pub fn scene(index: u8) -> Background {
     .color_space(ColorSpace::Oklab)
 }
 
-pub(crate) fn is_material(q: &Quad) -> bool {
-    q.background.as_solid().is_some_and(|c| {
-        c.h == HUE && q.background == solid_background(c).color_space(ColorSpace::Oklab)
+/// None is an ordinary quad, zero is a procedural field with no scene read.
+/// Limits are per axis in device pixels, including bilinear filtering.
+pub(crate) fn margin(q: &Quad) -> Option<f32> {
+    let c = q.background.as_solid()?;
+    if c.h != HUE || q.background != solid_background(c).color_space(ColorSpace::Oklab) {
+        return None;
+    }
+    let special = c.l > 0.4 && c.l < 0.6;
+    Some(match (c.s * 8.).round_ties_even() as u8 {
+        0 | 6 => 0.,            // scene, welcome, hue ring or contact
+        1 if special => 22.,    // local disk, radius <= 20
+        2 if special => 21.,    // group, 15 + 4
+        1 | 2 | 5 => 20.,       // regular, sidebar or sign-in, 14 + 4
+        3 if special => 48.,    // free lens, 32 + 10
+        4 => 10.,               // scroll edge, 5.36 * 1.38
+        8 if c.l == 0.5 => 11., // defocused caption, 2 * 4.5
+        _ => 24.,               // thumb, frosted panel or menu
     })
 }
-pub(crate) fn is_lens(q: &Quad) -> bool {
-    // The welcome field and contact highlight are procedural. Neither
-    // samples the scene, so they never need a backdrop copy.
-    is_material(q)
-        && q.background
-            .as_solid()
-            .is_some_and(|c| (0.0625..0.6875).contains(&c.s) || c.s >= 0.8125)
+
+pub(crate) enum Pass {
+    Plain,
+    Procedural,
+    Sampled,
+}
+
+pub(crate) fn pass(quads: &[Quad]) -> Pass {
+    let mut pass = Pass::Plain;
+    for margin in quads.iter().filter_map(margin) {
+        if margin > 0. {
+            return Pass::Sampled;
+        }
+        pass = Pass::Procedural;
+    }
+    pass
+}
+
+/// A copy can move ahead of unsubmitted quads only if none can write a
+/// pixel it will read. Round outwards for fractional masks. Bound the scan
+/// on large batches, falling back to an earlier flush rather than guessing.
+pub(crate) fn independent(pending: &[Quad], read: &D3D11_BOX) -> bool {
+    pending.len() <= 64
+        && pending.iter().all(|q| {
+            let b = q.bounds.intersect(&q.content_mask.bounds);
+            b.right().0.ceil() <= read.left as f32
+                || b.bottom().0.ceil() <= read.top as f32
+                || b.left().0.floor() >= read.right as f32
+                || b.top().0.floor() >= read.bottom as f32
+        })
 }
 
 pub(crate) fn params(hwnd: HWND, enabled: bool) -> [f32; 4] {
@@ -240,36 +306,20 @@ impl Backdrop {
         }
     }
 
-    pub(crate) fn capture(
-        &self,
-        context: &ID3D11DeviceContext,
-        source: &ID3D11Texture2D,
-        q: &Quad,
-    ) -> Option<&Option<ID3D11ShaderResourceView>> {
-        let Self::Ready {
-            texture,
-            view,
-            width,
-            height,
-        } = self
-        else {
+    pub(crate) fn region(&self, q: &Quad, halo: f32) -> Option<D3D11_BOX> {
+        let Self::Ready { width, height, .. } = self else {
             return None;
         };
         let b = q.bounds.intersect(&q.content_mask.bounds);
-        if b.size.width.0 <= 0. || b.size.height.0 <= 0. {
+        if b.size.width.0 <= 0.
+            || b.size.height.0 <= 0.
+            || b.right().0 <= 0.
+            || b.bottom().0 <= 0.
+            || b.left().0 >= *width as f32
+            || b.top().0 >= *height as f32
+        {
             return None;
         }
-        // The loupe is allowed a 32px optical displacement, 10px filter and
-        // 3px channel split. All other materials keep their original footprint.
-        let halo = if q
-            .background
-            .as_solid()
-            .is_some_and(|c| c.s == 0.375 && (0.4..0.6).contains(&c.l))
-        {
-            48.
-        } else {
-            24.
-        };
         let region = D3D11_BOX {
             left: (b.origin.x.0.floor() - halo).max(0.) as u32,
             top: (b.origin.y.0.floor() - halo).max(0.) as u32,
@@ -281,6 +331,20 @@ impl Backdrop {
         if region.left >= region.right || region.top >= region.bottom {
             return None;
         }
+        Some(region)
+    }
+
+    pub(crate) fn capture(
+        &self,
+        context: &ID3D11DeviceContext,
+        source: &ID3D11Texture2D,
+        region: D3D11_BOX,
+    ) -> anyhow::Result<&Option<ID3D11ShaderResourceView>> {
+        let Self::Ready { texture, view, .. } = self else {
+            anyhow::bail!("unprepared glass backdrop")
+        };
+        #[cfg(feature = "test-support")]
+        profile::copy(&region);
         // SAFETY: same device, size and format, separate resources, checked
         // non-empty region. draw_range_with_texture unbinds the SRV after use.
         unsafe {
@@ -295,6 +359,6 @@ impl Backdrop {
                 Some(&region),
             );
         }
-        Some(view)
+        Ok(view)
     }
 }

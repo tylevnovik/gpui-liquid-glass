@@ -1,4 +1,4 @@
-GPUI Liquid Glass 0.2.0  |  Windows x64
+GPUI Liquid Glass 0.3.0  |  Windows x64
 
 Extract the entire ZIP. No Rust installation, account or server is required.
 Start with glass-playground.exe. Its three views share one native window.
@@ -7,7 +7,8 @@ Start with glass-playground.exe. Its three views share one native window.
   Controls     Tune the springs, compare solid surfaces or copy the Rust values.
   Components   Try 59 examples. Ctrl+F finds a component by name, topic or UIKit
                class. Enter opens the first result. Use Reset to start over.
-               Try UIColorWell, UISegmentedControl, P99 and the inspector panel.
+               Try Color wells, Segmented controls, Data table and Swipe & reorder.
+               Move across the grid, then click a swatch to select a color.
 
 The optional HTML reader uses the installed Microsoft Edge WebView2 Runtime
 for three local chapters. Reader mode also works without the runtime.
@@ -30,6 +31,7 @@ The apps are unsigned. Compare the archive with the release SHA-256.
 完整解压后打开 glass-playground.exe。无需安装 Rust、登录或启动后台服务。
 Lens 用于拖动镜片、切换背景和调整光学参数。Controls 可以调整弹性、阻尼和实色模式。
 Components 收录 59 个交互示例。按 Ctrl+F 搜索组件名、UIKit 类名或 P99，按 Enter 打开首项。
+试试 Color wells 的取色网格、Segmented controls 的拖动和 Data table 的行展开。
 示例右上角可重置。可尝试切换指标、拖动分段控件、跳页、调色和检查器面板。
 
 Web view 可以用系统已有的 WebView2 打开三个内置章节，缺少运行时也能阅读。

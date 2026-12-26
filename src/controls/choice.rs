@@ -125,7 +125,7 @@ impl RenderOnce for Checkbox {
             row().id(id).opacity(0.45)
         } else {
             tap(id)
-                .child(p.row_feedback())
+                .with_feedback(p.row_feedback())
                 .on_click(move |_, w, cx| change(&(value != CheckState::On), w, cx))
         };
         base.relative()
@@ -252,7 +252,7 @@ impl RenderOnce for RadioGroup {
                         d.cursor_pointer()
                             .track_focus(&handles[i])
                             .focus_visible(move |s| s.shadow(focus_ring(p.blue)))
-                            .child(p.row_feedback())
+                            .with_feedback(p.row_feedback())
                             .on_click(move |_, w, cx| {
                                 if !selected {
                                     click(&i, w, cx)

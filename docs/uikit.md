@@ -2,6 +2,8 @@
 
 Start Glass Playground, open **Components** and press **Ctrl+F**. Search for an API name such as `UIColorWell` or a topic such as `P99`. Enter opens the first match. The circular arrow resets that example. Each link in the first column opens the actual Rust implementation used by the demo.
 
+From a source checkout, try `python -B scripts/find-ui.py 表格 --code` to read a matching method or `python -B scripts/find-ui.py --all --json` for a machine-readable index. The [finder](../scripts/find-ui.py) joins the headings and recipes below to the live Playground aliases and method names. [Application patterns](agent.md) · [中文](agent.zh-CN.md).
+
 This is a Windows implementation in Rust and GPUI. The index follows Apple's [UIKit Catalog](https://developer.apple.com/documentation/uikit/uikit-catalog-creating-and-customizing-views-and-controls), [views and controls](https://developer.apple.com/documentation/uikit/views-and-controls) and [component guidelines](https://developer.apple.com/design/human-interface-guidelines/components). It also includes the project's own data views and desktop patterns from the guidelines. The reference column identifies the closest interaction. The Rust API and state model are specific to GPUI. One page can demonstrate several controls.
 
 [Try the workbench components](gallery.md) · [Start an app](integration.md) · [Interaction checks](verification.md)
@@ -14,9 +16,9 @@ This is a Windows implementation in Rust and GPUI. The index follows Apple's [UI
 | --- | --- | --- | --- |
 | [Charts](../playground/gallery/visuals.rs) | Charts and heat maps | `Chart` · `Series` · `HeatMap` | Keep a selection across render passes. Supply missing observations as `None`. |
 | [Graph view](../playground/gallery/visuals.rs) | Node-link diagrams | `GraphView` · `GraphScene` | Use the keyboard to follow a neighbor and Escape to return focus. |
-| [Metric cards](../playground/gallery/visuals.rs) | Summary tiles | `MetricCard` | Compare two periods without changing the underlying records. |
+| [Metric cards](../playground/gallery/visuals.rs) | Summary tiles | `MetricCard` | Use MetricCard::choice for interactive tiles. Apply one tint and round only the two ends of the visible group. |
 | [Timeline](../playground/gallery/visuals.rs) | History | `Timeline` | Reverse events while preserving the open item. |
-| [Data table](../playground/gallery/data.rs) | UITableView, desktop tables | `DataTable` · `column_groups` | Sort and expand rows by stable ID, then switch column groups. |
+| [Data table](../playground/gallery/data.rs) | UITableView, desktop tables | `DataTable` · `column_groups` | Sort and expand rows by stable ID. Use header_row, append and detail. Place one separator between records. |
 | [Pagination](../playground/gallery/inputs.rs) | Paged results | `Pagination` · `Editor` · `Seek` | Drag to preview. Commit on release or enter an explicit page number. |
 
 ## Workspace
@@ -35,19 +37,19 @@ This is a Windows implementation in Rust and GPUI. The index follows Apple's [UI
 | Playground page | Reference or use | Public API | Try this |
 | --- | --- | --- | --- |
 | [Buttons](../playground/gallery/basic.rs) | UIButton and button configurations | `ActionButton` · `ButtonStyle` | Try plain, tinted, filled and glass actions, including busy and destructive states. |
-| [Stepper & rating](../playground/gallery/basic.rs) | UIStepper and ratings | `Stepper` · `Rating` | Hold to repeat. Shift changes the increment. Select a star again to clear. |
+| [Stepper & rating](../playground/gallery/basic.rs) | UIStepper and ratings | `Stepper` · `Rating` | Hold to repeat. Shift changes the increment. Both halves share a straight seam. Select a star again to clear. |
 | [Progress & gauges](../playground/gallery/basic.rs) | UIProgressView, UIActivityIndicatorView and gauges | `ProgressView` · `ActivityIndicator` · `Gauge` | Compare determinate, waiting and paused operations. Display independent rings. |
-| [Segmented controls](../playground/gallery/selection.rs) | UISegmentedControl | `Tabs::segments` · `Tabs::icon_labels` | Drag to preview another segment, cancel, or lock the entire group. |
+| [Segmented controls](../playground/gallery/selection.rs) | UISegmentedControl | `Tabs::segments` · `Tabs::icon_labels` | Use equal cells with a 4 px inset. Use Tabs::segments(...).in_toolbar() inside an existing toolbar. Drag to preview or cancel. |
 | [Sliders & switches](../playground/gallery/selection.rs) | UISlider and UISwitch | `Slider` · `Switch` | Adjust with arrows, cancel a drag and mute without losing the level. |
 
 ## Navigation
 
 | Playground page | Reference or use | Public API | Try this |
 | --- | --- | --- | --- |
-| [Tab bar](../playground/gallery/navigation.rs) | UITabBar, UITabBarItem | `TabBar` · `TabItem` | Move the lens between destinations and clear a badge. |
+| [Tab bar](../playground/gallery/navigation.rs) | UITabBar, UITabBarItem | `TabBar` · `TabItem` | Rest the lens inside equal margins, 5 px for stacked labels and 4 for inline labels. Move the lens or clear a badge. |
 | [Navigation & tools](../playground/gallery/navigation.rs) | UINavigationBar, UIToolbar and UIBarButtonItem groups | `NavigationBar` · `Toolbar` · `BarAction` · `path_control` | Navigate folders. Shrink the available space to move lower-priority actions into More. |
 | [Page control](../playground/gallery/navigation.rs) | UIPageControl | `PageControl` · `PageChange` | Scrub among pages, then release outside to preserve the old choice. |
-| [Image view](../playground/gallery/navigation.rs) | UIImageView | `ImageView` | Fit and fill, zoom about a point, pan the enlarged picture and restore its scale. |
+| [Image view](../playground/gallery/navigation.rs) | UIImageView | `ImageView` | Round the viewport. Fit or fill, zoom, pan the enlarged picture and reset without moving the frame. |
 | [Scrolling tab bar](../playground/gallery/reading.rs) | UIScrollView, UITabBarController, UIScrollEdgeEffect | `ScrollView` · `ScrollingTabBar` · `ScrollEdgeEffect` | Scroll down to minimize. Reverse or activate the remaining tab to restore. Compare soft, hard and unfiltered edges. |
 
 ## Pickers
@@ -56,7 +58,7 @@ This is a Windows implementation in Rust and GPUI. The index follows Apple's [UI
 | --- | --- | --- | --- |
 | [Calendar](../playground/gallery/dates.rs) | UICalendarView | `CalendarView` · `CalendarEvent` | Try single dates, multiple dates, a range and month jumps. |
 | [Date & time](../playground/gallery/dates.rs) | UIDatePicker and UIPickerView | `DatePicker` · `TimePicker` · `WheelPicker` | Adjust minutes, change clock format and drag a wheel. |
-| [Color wells](../playground/gallery/colors.rs) | UIColorWell and UIColorPickerViewController | `ColorWell` · `ColorPicker` | Select a swatch, sample the spectrum, edit RGB and alpha or drag between wells. |
+| [Color wells](../playground/gallery/colors.rs) | UIColorWell and UIColorPickerViewController | `ColorWell` · `ColorPicker` | Reserve the widest value label by the trigger. Paint hover and selection strokes without resizing cells. Edit RGBA or drag between wells. |
 | [Font picker](../playground/gallery/typography.rs) | UIFontPickerViewController | `FontPicker` · `FontFamilies` | Filter families, preview with the arrows and commit. |
 | [Image picker](../playground/gallery/imports.rs) | UIImagePickerController, photo selection | `ImagePicker` | Choose from host-provided thumbnails. Cancel retains the previous picture. |
 | [Document picker](../playground/gallery/imports.rs) | UIDocumentPickerViewController | `DocumentPicker` | Open the Windows file, folder or save dialog. The example displays counts only. |
@@ -72,14 +74,14 @@ This is a Windows implementation in Rust and GPUI. The index follows Apple's [UI
 | [Text formatting](../playground/gallery/format.rs) | UITextFormattingCoordinator | `FormattedText` · `FormattingBar` | Combine styles on a selection. Edit words and inspect the styled output. |
 | [Paste control](../playground/gallery/paste.rs) | UIPasteControl | `PasteControl` · `PasteStyle` | Try local sample items before opting in to the system clipboard. |
 | [Labels & boxes](../playground/gallery/labels.rs) | UILabel and grouped boxes | `Label` · `LabelStyle` · `GroupBox` | Change reading size and alignment. Limit the preview to one line. |
-| [Onscreen keyboard](../playground/gallery/keypad.rs) | Keyboard layouts | `VirtualKeyboard` · `KeyboardLayout` | Change text, URL, email, numeric, decimal and phone layouts in one input. |
+| [Onscreen keyboard](../playground/gallery/keypad.rs) | Keyboard layouts | `VirtualKeyboard` · `KeyboardLayout` | Keep highlights inside each keycap. Change text, URL, email, numeric, decimal and phone layouts in one input. |
 
 ## Lists & collections
 
 | Playground page | Reference or use | Public API | Try this |
 | --- | --- | --- | --- |
-| [Grouped list](../playground/gallery/settings.rs) | Inset grouped tables and disclosure | `ListSection` · `ListRow` · `Checkbox` · `RadioGroup` · `Disclosure` | Expand a setting and use a mixed checkbox to change the group. |
-| [Swipe & reorder](../playground/gallery/editing_list.rs) | UISwipeActionsConfiguration and reordering | `EditableList` · `EditableRow` · `SwipeAction` | Reveal row actions, open More and undo a deletion. Reorder with a handle or the keyboard. |
+| [Grouped list](../playground/gallery/settings.rs) | Inset grouped tables and disclosure | `ListSection` · `ListRow` · `Checkbox` · `RadioGroup` · `Disclosure` | Use inset highlights clear of separators. Expand a setting and use a mixed checkbox to change the group. |
+| [Swipe & reorder](../playground/gallery/editing_list.rs) | UISwipeActionsConfiguration and reordering | `EditableList` · `EditableRow` · `SwipeAction` | Keep outer corners on the visible ends during drag. Reveal row actions, open More, undo a deletion and reorder by handle or keyboard. |
 | [Pull to refresh](../playground/gallery/refresh.rs) | UIRefreshControl | `RefreshControl` | Pull past the threshold or press F5. Release early to cancel. |
 | [Collection view](../playground/gallery/browser.rs) | UICollectionView | `CollectionView` · `CollectionItem` · `Selection` | Select a range or toggle individual tiles. Reverse their order. |
 | [Outline view](../playground/gallery/browser.rs) | Outlines | `OutlineView` · `OutlineItem` | Open folders with the arrows, then move into a child or back to its parent. |

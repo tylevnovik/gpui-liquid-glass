@@ -170,8 +170,7 @@ impl RenderOnce for PageControl {
                 div()
                     .absolute()
                     .inset_0()
-                    .rounded_full()
-                    .bg(p.material(Glass::Regular, p.sheet_fill()))
+                    .glass_surface(p, Glass::Regular, px(18.), p.sheet_fill())
                     .shadow(p.floating_shadow(false))
                     .when(darken > 0., |d| {
                         d.child(

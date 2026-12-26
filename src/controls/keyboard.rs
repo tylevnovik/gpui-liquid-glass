@@ -199,7 +199,7 @@ impl RenderOnce for VirtualKeyboard {
             .gap(px(6.))
             .w_full()
             .p(px(8.))
-            .rounded(p.radius(10., 19.))
+            .rounded(p.radius(14., 18.))
             .bg(p.shade(if p.dark { 17 } else { 14 }));
         for (i, keys) in rows.into_iter().enumerate() {
             let mut line = row()
@@ -255,10 +255,10 @@ impl RenderOnce for VirtualKeyboard {
                     .aria_label(label.clone())
                     .when(enabled, |d| {
                         d.cursor_pointer()
-                            .child(if accent {
-                                p.primary_feedback()
+                            .with_feedback(if accent {
+                                p.primary_feedback().confined()
                             } else {
-                                p.feedback()
+                                p.feedback().confined()
                             })
                             .on_mouse_down(MouseButton::Left, |_, w, cx| {
                                 w.prevent_default();

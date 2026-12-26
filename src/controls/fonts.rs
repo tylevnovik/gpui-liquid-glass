@@ -179,7 +179,7 @@ impl RenderOnce for FontPicker {
                         .gap(px(11.))
                         .rounded(px(12.))
                         .when(i == hot, |r| r.bg(tint(p.blue, 30)))
-                        .child(p.row_feedback())
+                        .with_feedback(p.row_feedback())
                         .child(
                             text("Ag", 20., p.ink)
                                 .w(px(43.))

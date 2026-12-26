@@ -93,7 +93,7 @@ fn verify(dir: std::path::PathBuf) {
         },
         |_, _| Summary { picked: None },
         async move |handle, view, cx| {
-            std::fs::create_dir(&dir)?;
+            capture::fresh_output(&dir)?;
             capture::resize(handle, (760., 510.), cx).await?;
             capture::save_frame(handle, dir.join("counts.png"), cx)?;
             cx.update(|cx| handle.update(cx, |_, w, cx| capture::click("groups", 2, w, cx)))??;

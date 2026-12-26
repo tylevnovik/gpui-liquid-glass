@@ -130,11 +130,12 @@ impl RenderOnce for ActionButton {
             .when(chrome, |d| d.shadow(p.floating_shadow(false)))
             .when_else(
                 self.style == Glass,
-                |d| d.bg(p.material(crate::Glass::Regular, tint_color)),
-                |d| d.bg(tint_color),
+                |d| d.glass_surface(p, crate::Glass::Regular, radius, tint_color),
+                // The elastic primary plane owns its fill, including at rest.
+                |d| d.when(!fill || disabled || !p.glass, |d| d.bg(tint_color)),
             )
             .when(!disabled, |d| {
-                d.child(if fill {
+                d.with_feedback(if fill {
                     p.primary_feedback()
                 } else {
                     p.feedback()

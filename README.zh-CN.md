@@ -2,7 +2,7 @@
 
 用 Rust 和 GPUI 为 Windows 原生应用实现的一套液态玻璃设计系统。灵感来自 Apple Liquid Glass，光学模型、控件和弹簧参数由本项目独立实现。
 
-[English](README.md) · [Windows x64 便携包 · v0.2.0](https://github.com/tylevnovik/gpui-liquid-glass/releases/download/v0.2.0/gpui-liquid-glass-v0.2.0-windows-x86_64.zip) · [59 页交互示例](docs/uikit.md) · [Agent 开发指南](AGENTS.md)
+[English](README.md) · [Windows x64 便携包 · v0.3.0](https://github.com/tylevnovik/gpui-liquid-glass/releases/download/v0.3.0/gpui-liquid-glass-v0.3.0-windows-x86_64.zip) · [59 页交互示例](docs/uikit.md) · [Agent 开发指南](docs/agent.zh-CN.md) · [性能实测](docs/performance.md)
 
 <picture>
   <source media="(prefers-reduced-motion: reduce)" srcset="docs/media/playground.png">
@@ -15,7 +15,7 @@
 
 ## 直接运行
 
-[下载 v0.2.0 ZIP](https://github.com/tylevnovik/gpui-liquid-glass/releases/download/v0.2.0/gpui-liquid-glass-v0.2.0-windows-x86_64.zip)，用 [SHA-256 文件](https://github.com/tylevnovik/gpui-liquid-glass/releases/download/v0.2.0/gpui-liquid-glass-v0.2.0-windows-x86_64.zip.sha256)核对压缩包，解压后直接运行。程序未做 Windows 代码签名，无需安装 Rust、登录账号或配置后端。
+[下载 v0.3.0 ZIP](https://github.com/tylevnovik/gpui-liquid-glass/releases/download/v0.3.0/gpui-liquid-glass-v0.3.0-windows-x86_64.zip)，用 [SHA-256 文件](https://github.com/tylevnovik/gpui-liquid-glass/releases/download/v0.3.0/gpui-liquid-glass-v0.3.0-windows-x86_64.zip.sha256)核对压缩包，解压后直接运行。程序未做 Windows 代码签名，无需安装 Rust、登录账号或配置后端。
 
 | 程序 | 可以体验什么 |
 | --- | --- |
@@ -62,21 +62,34 @@ git clone https://github.com/tylevnovik/gpui-liquid-glass.git
 cd gpui-liquid-glass
 cargo run --locked --release
 cargo run --locked --example quick_start
+cargo run --locked --example workspace
+cargo run --locked --example settings
+cargo run --locked --example planner
 cargo run --locked --example files -- .
 cargo run --release --locked --example receipt_scanner
 cargo run --locked --example ranked_bars
 ```
 
-新项目可以用脚本创建，示例和依赖配置都会写入独立目录。
+### 交给 Agent 做一个页面
+
+按最难的交互选模板。跨筛选合计、按日期排程和冲突替换用 [planner](examples/planner/main.rs)，独立收藏和阅读用 [workspace](examples/workspace/main.rs)，草稿、预览和确认放弃用 [settings](examples/settings/main.rs)。省略模板参数会生成最小的 quick 示例。四种模板和生成器随 v0.3.0 源码提供，便携包里有 Playground 和四个编译好的演示程序。[中文任务指南](docs/agent.zh-CN.md) · [可编译的验收示例](docs/acceptance.md)
+
+![设计周双日排程，已选场次和时长在筛选后仍然可见](docs/media/planner.png)
 
 ```powershell
-./scripts/new-app.ps1 ../my-glass-app -Name my-glass-app
+python -B scripts/find-ui.py 确认替换 --limit 1
+./scripts/new-app.ps1 ../my-glass-app -Name my-glass-app -Template planner -Chinese
 cargo run --manifest-path ../my-glass-app/Cargo.toml
+../my-glass-app/check.ps1 -Native
 ```
 
-已有应用请看[接入说明](docs/integration.md)。需要在使用方的 Cargo 工作区根清单里指定 `gpui_renderer_d3d11` 补丁。当前以源码仓库分发，固定使用 GPUI Kit 1.1.0 和渲染器 0.3.0，光学效果仅验证了 Windows D3D11。
+排程模板默认中文。其余模板加 `-Chinese` 即可切换控件文案，应用数据需另行替换。已有应用请看[接入说明](docs/integration.md)。需要在使用方的 Cargo 工作区根清单里指定 `gpui_renderer_d3d11` 补丁。当前以源码仓库分发，固定使用 GPUI Kit 1.1.0 和渲染器 0.3.0，光学效果仅验证了 Windows D3D11。
 
-## 一次无历史上下文的复用测试
+[性能实测](docs/performance.md)区分了界面构建时间、背景复制字节数、矩形绘制次数和截图回读时间。用 `GLASS_CHECK_BACKDROP=1` 能对同一帧执行两次绘制，逐像素复核合并后的画面。使用这项检查时不要采信耗时。
+
+## 不带历史上下文的复用测试
+
+[电影节选片盲测](docs/blind-study.zh-CN.md)中，低推理档 Agent 只改了阅读器的数据。它交出了能搜索和收藏的双栏应用，漏掉了日期、合计和冲突处理。现在 `-Native` 单独检查模板。实现业务后填入 `acceptance.json`，运行 `./check.ps1 -Delivery` 核对应用自己的测试与本次截图。仍需逐项检查原始需求。
 
 另一位编码代理只拿到独立仓库里的库、入门示例和文档，没有继承之前的对话。它用公开接口完成了[文件管理器](examples/files/README.md)，没有改动组件库。测试中发现的输入框清空、虚拟列表和多尺寸截图问题，后来写进了[组件指南](docs/components.md)和[验收记录](docs/agent-review.md)。
 

@@ -112,15 +112,20 @@ fn arrange(n: usize, edges: &[Edge], w: f32, h: f32) -> Vec<(f32, f32)> {
         }
     }
     // Resolve boundary collisions separately so disconnected nodes remain selectable.
+    let space = if n > 45 { 25. } else { 38. };
     for _ in 0..20 {
+        let mut collided = false;
         for i in 0..n {
             for j in 0..i {
                 let (dx, dy) = (points[i].0 - points[j].0, points[i].1 - points[j].1);
+                if dx.abs() >= space || dy.abs() >= space {
+                    continue;
+                }
                 let dist = dx.hypot(dy);
-                let space = if n > 45 { 25. } else { 38. };
                 if dist >= space {
                     continue;
                 }
+                collided = true;
                 let scale = (space - dist) * 0.51 / dist.max(0.05);
                 let offset = if dist < 0.05 {
                     (9., 7.)
@@ -133,8 +138,42 @@ fn arrange(n: usize, edges: &[Edge], w: f32, h: f32) -> Vec<(f32, f32)> {
                 }
             }
         }
+        if !collided {
+            break;
+        }
     }
     points
+}
+
+/// One layout per view. These are exactly the inputs used by arrange, including
+/// edge order (floating-point sums). Labels, actions and hit tests stay live.
+#[derive(Default)]
+struct Layout {
+    size: XY,
+    links: Vec<(usize, usize, f32)>,
+    points: Rc<[XY]>,
+}
+impl Layout {
+    fn get(&mut self, n: usize, edges: &[Edge], size: XY) -> Rc<[XY]> {
+        let links = edges.iter().map(|e| (e.0, e.1, e.2));
+        if self.size == size
+            && self.points.len() == n
+            && self.links.len() == edges.len()
+            && self.links.iter().copied().eq(links.clone())
+        {
+            return self.points.clone();
+        }
+        let points: Rc<[XY]> = arrange(n, edges, size.0, size.1).into();
+        // A caller can supply arbitrarily many parallel edges. Draw them all
+        // but never retain an unbounded second copy of the topology.
+        if edges.len() <= MAX_NODES * MAX_NODES {
+            self.size = size;
+            self.links.clear();
+            self.links.extend(links);
+            self.points = points.clone();
+        }
+        points
+    }
 }
 struct Readout {
     help: String,
@@ -206,6 +245,7 @@ impl<A> Map<A> {
 /// Store one view per interactive graph. A is the action delivered on selection.
 pub struct GraphView<A = String> {
     handles: Vec<FocusHandle>,
+    layout: RefCell<Layout>,
     map: Rc<RefCell<Map<A>>>,
     bounds: Rc<Cell<Bounds<Pixels>>>,
     readout: Entity<Readout>,
@@ -230,6 +270,7 @@ impl<A: Clone + 'static> GraphView<A> {
     }
     pub fn with_help(cx: &mut App, help: impl Into<String>) -> Self {
         Self {
+            layout: Default::default(),
             handles: (0..MAX_NODES as isize)
                 // A graph is one stop. Arrow navigation can focus every node.
                 .map(|i| cx.focus_handle().tab_index(i + 2).tab_stop(i == 0))
@@ -256,7 +297,7 @@ impl<A: Clone + 'static> GraphView<A> {
     fn handle(&self, i: usize) -> &FocusHandle {
         &self.handles[i]
     }
-    fn bind(&self, nodes: &[Node], edges: &[Edge], coords: &[XY], select: fn(String) -> A) {
+    fn bind(&self, nodes: &[Node], edges: &mut [Edge], coords: &[XY], select: fn(String) -> A) {
         let mut map = self.map.borrow_mut();
         map.points = nodes
             .iter()
@@ -264,11 +305,11 @@ impl<A: Clone + 'static> GraphView<A> {
             .map(|(n, &xy)| (xy, n.tip.replace('\n', " · "), select(n.id.clone())))
             .collect();
         map.edges = edges
-            .iter()
+            .iter_mut()
             .map(|e| Segment {
                 a: coords[e.0],
                 b: coords[e.1],
-                tip: e.3.clone(),
+                tip: std::mem::take(&mut e.3),
             })
             .collect();
         self.visible.set(true);
@@ -412,7 +453,7 @@ impl<A: Clone + 'static> GraphView<A> {
         } else {
             266.
         };
-        let coords = arrange(nodes.len(), &edges, w, h);
+        let coords = self.layout.borrow_mut().get(nodes.len(), &edges, (w, h));
         let mut near = vec![false; nodes.len()];
         for &Edge(a, b, _, _) in &edges {
             if nodes[a].active {
@@ -434,7 +475,7 @@ impl<A: Clone + 'static> GraphView<A> {
                 }
             })
             .collect();
-        control.bind(&nodes, &edges, &coords, select);
+        control.bind(&nodes, &mut edges, &coords, select);
         let region = control.bounds.clone();
         let pixels = coords.clone();
         let sizes = radius.clone();
@@ -601,6 +642,40 @@ mod hover_tests {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[::core::prelude::v1::test]
+    fn layout_reuses_only_identical_geometry_and_never_rounds_a_width() {
+        let mut layout = Layout::default();
+        let mut edges = vec![Edge(0, 1, 0.6, "a".into()), Edge(1, 2, 0.3, "b".into())];
+        let size = (560., 266.);
+        let original = layout.get(3, &edges, size);
+        edges[0].3 = "relabelled".into();
+        assert!(Rc::ptr_eq(&original, &layout.get(3, &edges, size)));
+        let mut previous = original;
+        let mut changed = |n, edges: &[Edge], wh: XY| {
+            let points = layout.get(n, edges, wh);
+            assert!(!Rc::ptr_eq(&previous, &points));
+            assert_eq!(&*points, arrange(n, edges, wh.0, wh.1));
+            previous = points;
+        };
+        edges[0].2 = 0.65;
+        changed(3, &edges, size);
+        edges[0].1 = 2;
+        changed(3, &edges, size);
+        edges.reverse();
+        changed(3, &edges, size);
+        changed(3, &edges, (560.25, 266.));
+        changed(3, &edges, (560.25, 267.));
+        changed(4, &edges, (560.25, 267.));
+        changed(0, &[], size);
+    }
+    #[::core::prelude::v1::test]
+    fn parallel_edges_are_rendered_without_retaining_an_unbounded_cache() {
+        let mut layout = Layout::default();
+        let edges = vec![Edge(0, 1, 0.6, String::new()); MAX_NODES * MAX_NODES + 1];
+        let points = layout.get(2, &edges, (600., 266.));
+        assert_eq!(points.len(), 2);
+        assert!(layout.links.is_empty());
+    }
     #[::core::prelude::v1::test]
     fn bad_edges_cannot_index_missing_nodes_or_poison_the_layout() {
         let mut edges = vec![

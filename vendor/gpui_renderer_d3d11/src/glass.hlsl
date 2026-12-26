@@ -193,13 +193,23 @@ float4 glass_pixel(Quad q, float2 pos) {
     [branch] if (kind == 0) return float4(welcome_color(pos/global_viewport_size, dark, lamp, q.border_color),tag.a);
 
     float2 local = pos - q.bounds.origin;
-    // A button's contact light is local to its moving capsule. It spreads
-    // from the pointer to the nearest rim without bending the label above it.
+    // At 40 logical pixels the ring has a radius of 16 and a 3.6 wide
+    // stroke. Fade the inner and outer edges over one *device* pixel.
+    [branch] if (kind == 6 && tag.l == .5) {
+        float2 v = local - q.bounds.size * .5;
+        float span = min(q.bounds.size.x, q.bounds.size.y);
+        float coverage = saturate(.5 + span * .045 - abs(length(v) - span * .4));
+        if (coverage <= 0.) return 0.;
+        float t = atan2(v.y, v.x) * .1591549431;
+        float3 rgb = saturate(abs(frac(t + float3(0., 2./3., 1./3.))*6. - 3.) - 1.);
+        return float4(rgb, coverage * tag.a);
+    }
+    // Contact follows the host, including square seams and keycap corners.
+    // GPUI's inner strip has zero radii and lies wholly inside the outline.
     [branch] if (kind == 6) {
         float2 half_button = q.bounds.size*.5;
         float r = min(half_button.x, half_button.y);
-        float2 v = abs(local-half_button)-half_button+r;
-        float dist = r-length(max(v,0.))-min(max(v.x,v.y),0.);
+        float dist = -quad_sdf(pos,q.bounds,q.corner_radii);
         float2 d = (local - lamp*q.bounds.size)/max(1.,r);
         d.x *= .82;
         float beam = exp2(-dot(d,d)*.62);
@@ -210,6 +220,8 @@ float4 glass_pixel(Quad q, float2 pos) {
     // A feathered scroll edge keeps lines legible beneath the floating controls.
     // Zero at the seam so the edge disappears completely into the document.
     [branch] if (kind == 4) {
+        float edge_coverage = has_rounded_corners(q.corner_radii)
+            ? saturate(.5 - quad_sdf(pos,q.bounds,q.corner_radii)) : 1.;
         bool custom=tag.l>.4&&tag.l<.6;
         bool hard=custom&&tag.l>.5;
         int side=custom?int(round((tag.s-.5)*80.)):0;
@@ -232,9 +244,9 @@ float4 glass_pixel(Quad q, float2 pos) {
         float3 paper = dark ? float3(19.,19.,21.)/255. : float3(246.,246.,248.)/255.;
         if(custom){
             float4 tone=hsla_to_rgba(q.border_color);
-            return float4(lerp(frost,tone.rgb,tone.a*(1.-.27*y)),tag.a*(1.-smoothstep(.48,1.,y)));
+            return float4(lerp(frost,tone.rgb,tone.a*(1.-.27*y)),edge_coverage*tag.a*(1.-smoothstep(.48,1.,y)));
         }
-        return float4(lerp(frost,paper,.93-.44*y), tag.a*(1.-smoothstep(.38,1.,y)));
+        return float4(lerp(frost,paper,.93-.44*y), edge_coverage*tag.a*(1.-smoothstep(.38,1.,y)));
     }
 
     float2 half_size = q.bounds.size * .5;
@@ -268,7 +280,10 @@ float4 glass_pixel(Quad q, float2 pos) {
     }
     // GPUI strips the radii on the interior of a rounded fill. Derive the
     // optical surface from the complete bounds, not from an individual strip.
-    float radius = min(min(half_size.x,half_size.y),glass_scale*(kind == 5 ? 34. : kind == 7 ? 28. : 23.));
+    float logical_radius = kind == 5 ? 34. : kind == 7 ? 28. : 23.;
+    if ((kind == 1 || kind == 2 || kind == 7) && lamp.x > 0.)
+        logical_radius = max(0., 129. * lamp.x - 1.);
+    float radius = min(min(half_size.x,half_size.y),glass_scale*logical_radius);
     if (kind == 3) radius = card_lens ? min(17.*glass_scale,min(half_size.x,half_size.y)) : min(half_size.x, half_size.y);
     float2 v = abs(p) - half_size + radius;
     float2 outer = max(v,0.);

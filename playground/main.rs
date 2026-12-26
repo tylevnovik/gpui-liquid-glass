@@ -72,7 +72,7 @@ impl Playground {
     }
 
     fn header(&self, p: Palette, w: &Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let pages = Tabs::labels(
+        let pages = Tabs::segments(
             "view",
             p,
             [
@@ -95,7 +95,8 @@ impl Playground {
                 this.page = page;
                 cx.notify();
             }),
-        );
+        )
+        .in_toolbar();
         let actions = toolbar(p).occlude().child(pages).child(rule(p)).child(
             tool(
                 "theme",

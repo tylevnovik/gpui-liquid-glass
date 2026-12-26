@@ -2,6 +2,7 @@
 //! tab gesture and lens implementation drives icons, labels and badges.
 use super::*;
 mod minimized;
+use crate::surfaces::metrics::{SEGMENT_INSET, TAB_INSET};
 use crate::{Choice, action_menu};
 pub use minimized::ScrollingTabBar;
 
@@ -34,6 +35,16 @@ pub struct TabBar<T> {
     inline: bool,
 }
 impl<T: 'static> TabBar<T> {
+    fn inset(&self) -> f32 {
+        if self.inline {
+            SEGMENT_INSET
+        } else {
+            TAB_INSET
+        }
+    }
+    fn height(&self) -> f32 {
+        if self.inline { 48. } else { 65. }
+    }
     pub fn new(
         id: &'static str,
         items: impl IntoIterator<Item = TabItem<T>>,
@@ -55,13 +66,14 @@ impl<T: 'static> TabBar<T> {
     }
     fn build_content(self, p: Palette, choose: Handler<T>, chrome: bool) -> Tabs {
         let inline = self.inline;
+        let radius = p.radius(6. + self.inset(), self.height() * 0.5);
         let group = row()
             .w_full()
-            .h(px(if inline { 48. } else { 65. }))
-            .p(px(4.))
-            .rounded(p.radius(11., 36.))
+            .h(px(self.height()))
+            .p(px(self.inset()))
+            .rounded(radius)
             .when(chrome, |g| {
-                g.bg(p.material(Glass::Regular, p.sheet_fill()))
+                g.glass_surface(p, Glass::Regular, radius, p.sheet_fill())
                     .shadow(p.floating_shadow(true))
             });
         let mut bar = Tabs::new(self.id, group).tinted();
@@ -208,13 +220,13 @@ impl<T: Clone + 'static> Toolbar<T> {
             } else {
                 tap(item.key)
                     .relative()
-                    .child(p.feedback())
                     .on_click(move |_, w, cx| click(&item.action, w, cx))
             };
             controls = controls.child(
                 cell.aria_label(item.title)
                     .size(px(34.))
                     .rounded_full()
+                    .when(!item.disabled, |d| d.with_feedback(p.feedback()))
                     .justify_center()
                     .when(item.selected, |d| {
                         d.bg(tint(p.blue, 28)).aria_selected(true)
@@ -367,7 +379,7 @@ pub fn path_control<T: 'static>(
                         .px(px(7.))
                         .h(px(30.))
                         .rounded_full()
-                        .child(p.feedback())
+                        .with_feedback(p.feedback())
                         .child(text(name, 13.5, p.blue).truncate())
                         .on_click(move |_, w, cx| open(&value, w, cx)),
                 )

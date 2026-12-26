@@ -195,9 +195,8 @@ impl Notice {
             .pl(px(13.))
             .pr(px(if interrupt { 10. } else { 18. }))
             .py(px(9.))
-            .rounded(p.radius(12., 28.))
+            .glass_surface(p, Glass::Frosted, p.radius(12., 28.), rgb(p.sheet))
             .shadow(shadow(p))
-            .bg(p.material(Glass::Frosted, rgb(p.sheet)))
             .when(!p.glass, |s| s.border_1().border_color(p.stroke()))
             .child(glyph)
             .child(
@@ -224,7 +223,7 @@ impl Notice {
                     .cursor_pointer()
                     .relative()
                     .bg(p.shade(if p.dark { 23 } else { 14 }))
-                    .child(p.feedback())
+                    .with_feedback(p.feedback())
                     .child(icon(G::X, 14., p.muted))
                     .on_mouse_down(MouseButton::Left, |_, w, cx| {
                         w.prevent_default();

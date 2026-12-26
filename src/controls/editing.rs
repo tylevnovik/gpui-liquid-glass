@@ -266,11 +266,12 @@ impl<A: Clone + 'static> RenderOnce for EditableList<A> {
             .detach();
             Editing::default()
         });
+        let radius = p.radius(9., crate::surfaces::metrics::LIST_RADIUS);
         let mut body = col()
             .w_full()
             .h(px(n as f32 * HEIGHT))
             .relative()
-            .rounded(p.radius(9., 19.))
+            .rounded(radius)
             .overflow_hidden()
             .bg(p.panel());
         let target = state.read(cx).sheet.clone();
@@ -351,32 +352,41 @@ impl<A: Clone + 'static> RenderOnce for EditableList<A> {
                 let next = current
                     .and_then(|c| c.dest().map(|to| slot(i, c.index, to)))
                     .unwrap_or(i);
+                let bottom = n.saturating_sub(1) as f32 * HEIGHT;
                 let y = if let Some(Drag::Move(y)) = drag {
                     pos.top.snap(y);
                     y
                 } else {
                     pos.top.width(next as f32 * HEIGHT, w, cx)
-                };
+                }
+                .clamp(0., bottom);
                 let shift = if let Some(Drag::Swipe(x)) = drag {
                     pos.reveal.snap(x);
                     x
                 } else {
                     pos.reveal
                         .width(if open { BUTTON * count as f32 } else { 0. }, w, cx)
-                };
+                }
+                .max(0.);
                 let lift = pos.lift.pressure(moving, w, cx);
+                // Use the painted position. A row can reach either end before
+                // the model commits the move. Interior edges meet squarely.
+                let top = (radius - px(y)).max(px(0.));
+                let end = (radius - px(bottom - y)).max(px(0.));
+                let reveal = px((shift / 6.).min(16.));
+                let trailing = |r: Pixels| (r - px(shift)).max(reveal);
                 let mut row_wrap = row()
                     .absolute()
                     .left_0()
                     .right_0()
                     .top(px(y))
                     .h(px(HEIGHT))
-                    .when(i > 0, |d| {
+                    .when(y > 0.5 && !moving, |d| {
                         d.child(
                             div()
                                 .absolute()
-                                .left(px(51.))
-                                .right_0()
+                                .left(px(if glyph.is_some() { 58. } else { 15. }))
+                                .right(px(15.))
                                 .top_0()
                                 .h(px(1.))
                                 .bg(p.shade(24)),
@@ -406,7 +416,8 @@ impl<A: Clone + 'static> RenderOnce for EditableList<A> {
                             .justify_center()
                             .aria_label(item.label.clone())
                             .tab_stop(open)
-                            .child(p.row_feedback())
+                            .rounded(radius)
+                            .with_feedback(p.row_feedback().confined())
                             .child(
                                 col()
                                     .items_center()
@@ -447,7 +458,8 @@ impl<A: Clone + 'static> RenderOnce for EditableList<A> {
                             .justify_center()
                             .aria_label(more.clone())
                             .tab_stop(open)
-                            .child(p.row_feedback())
+                            .rounded(radius)
+                            .with_feedback(p.row_feedback().confined())
                             .child(
                                 col()
                                     .items_center()
@@ -493,7 +505,10 @@ impl<A: Clone + 'static> RenderOnce for EditableList<A> {
                     .gap(px(11.))
                     .pl(px(15.))
                     .mr(px(shift))
-                    .when(shift > 0.01, |d| d.rounded_r(px((shift / 6.).min(16.))))
+                    .rounded_tl(top)
+                    .rounded_tr(trailing(top))
+                    .rounded_bl(end)
+                    .rounded_br(trailing(end))
                     .aria_label(label.clone())
                     .role(Role::ListItem)
                     .aria_selected(selected)
@@ -503,11 +518,22 @@ impl<A: Clone + 'static> RenderOnce for EditableList<A> {
                     .when(count > 0, |d| d.aria_expanded(open))
                     .when(selected, |d| d.bg(tint(p.blue, 25)))
                     .when(lift > 0.01, |d| {
-                        d.rounded(px(17. * lift))
-                            .shadow(p.floating_shadow(false))
-                            .bg(p.material(Glass::Regular, p.sheet_fill()))
+                        let edge = top.max(end).max(radius * lift.clamp(0., 1.));
+                        // GPUI's overflow mask is rectangular. Fade the lifted
+                        // shadow where it would cross either rounded end.
+                        let distance = y.min(bottom - y);
+                        let opacity = ((distance - f32::from(radius)) / 12.).clamp(0., 1.)
+                            * lift.clamp(0., 1.);
+                        d.glass_surface(p, Glass::Regular, edge, p.sheet_fill())
+                            .when(opacity > 0., |d| {
+                                let mut shadows = p.floating_shadow(false);
+                                for shadow in &mut shadows {
+                                    shadow.color.a *= opacity;
+                                }
+                                d.shadow(shadows)
+                            })
                     })
-                    .child(p.row_feedback())
+                    .with_feedback(p.row_feedback().confined())
                     .when_some(glyph, |d, (g, c)| {
                         d.child(
                             row()

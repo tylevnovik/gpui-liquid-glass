@@ -6,6 +6,7 @@ use anyhow::{Result, ensure};
 use glass::capture::Pointer;
 
 mod controls;
+mod geometry;
 mod web;
 
 impl Driver<'_> {
@@ -37,6 +38,7 @@ impl Driver<'_> {
                 if compact { "compact" } else { "wide" },
                 page
             ))?;
+            self.check_geometry(page, compact)?;
             if !compact {
                 self.exercise_page(page)?;
                 self.hit("reset-example", 0)?;
@@ -116,6 +118,7 @@ impl Driver<'_> {
                 demo as usize + 1,
                 demo.name().replace(' ', "-").to_lowercase()
             ))?;
+            self.check_geometry(demo, compact)?;
             if !compact && self.exercise_page(demo)? {
                 self.hit("reset-example", 0)?;
             }

@@ -219,7 +219,6 @@ impl RenderOnce for FormattingBar {
             let btn = if self.enabled {
                 tap(key)
                     .relative()
-                    .child(p.feedback())
                     .on_mouse_down(MouseButton::Left, |_, w, _| w.prevent_default())
                     .on_click(move |_, w, cx| run(&action, w, cx))
             } else {
@@ -227,6 +226,7 @@ impl RenderOnce for FormattingBar {
             };
             btn.size(px(34.))
                 .rounded_full()
+                .when(self.enabled, |d| d.with_feedback(p.feedback()))
                 .justify_center()
                 .aria_label(title)
                 .when(selected, |b| b.aria_selected(true).bg(tint(p.blue, 33)))

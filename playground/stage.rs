@@ -1,6 +1,7 @@
 //! A movable lens. The stationary type under it is part of the scene texture.
 use super::*;
 use glass::{
+    ControlStyle,
     components::{tap, tint},
     gpui::component::tooltip::Tooltip,
     motion::{
@@ -94,7 +95,7 @@ impl Stage {
                 .border_2()
                 .border_color(if active { rgb(p.blue) } else { rgba(0) })
                 .relative()
-                .child(p.feedback())
+                .with_feedback(p.feedback())
                 .child(
                     div()
                         .w(px(49.))

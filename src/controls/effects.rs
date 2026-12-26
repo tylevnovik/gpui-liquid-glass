@@ -178,7 +178,7 @@ impl<T: 'static> RenderOnce for GlassGroup<T> {
                 row().id(item.key).role(Role::Button).opacity(0.45)
             } else {
                 tap(item.key)
-                    .child(p.feedback())
+                    .with_feedback(p.feedback())
                     .on_mouse_down(
                         MouseButton::Left,
                         w.listener_for(&state, |s, _, _, cx| s.set(true, cx)),
@@ -248,7 +248,7 @@ impl<T: 'static> RenderOnce for GlassGroup<T> {
                 w.listener_for(&state, |s, _, _, cx| s.set(false, cx)),
             )
             .on_mouse_exit(w.listener_for(&state, |s, _, _, cx| s.set(false, cx)))
-            .on_mouse_move(|_, w, _| w.refresh())
+            .when(joined, |d| d.on_mouse_move(|_, w, _| w.refresh()))
             .into_any_element()
     }
 }

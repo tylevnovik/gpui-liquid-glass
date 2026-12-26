@@ -1,6 +1,6 @@
 [package]
 name = "gpui-liquid-glass"
-version = "0.2.0"
+version = "0.3.0"
 edition = "2024"
 description = "An Apple Liquid Glass-inspired design system for native Windows applications, built with Rust and GPUI."
 license = "Apache-2.0"
@@ -14,6 +14,10 @@ path = "src/lib.rs"
 [[bin]]
 name = "glass-playground"
 path = "playground/main.rs"
+
+[[example]]
+name = "frame_cost"
+required-features = ["capture"]
 
 [dependencies]
 anyhow = "1"

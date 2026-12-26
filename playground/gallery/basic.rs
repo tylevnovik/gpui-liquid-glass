@@ -207,10 +207,9 @@ impl Gallery {
         f.card()
             .gap(px(16.))
             .child(f.section("Transfer").child(gap()).child(unknown_switch))
-            .child(ProgressView::new(
-                "transfer",
-                "Transfer",
-                (!unknown).then_some(current),
+            .child(probe(
+                "transfer-track",
+                ProgressView::new("transfer", "Transfer", (!unknown).then_some(current)),
             ))
             .child(
                 row()

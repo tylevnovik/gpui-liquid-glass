@@ -1,0 +1,31 @@
+query,expected,before,after
+搜索,Search & tokens,Autocomplete,Search & tokens
+Search,Search & tokens,Font picker,Search & tokens
+search_field,Search & tokens,,Search & tokens
+Ctrl+F,Search & tokens,,Search & tokens
+搜索框,Search & tokens,Search & tokens,Search & tokens
+搜索建议,Autocomplete,Autocomplete,Autocomplete
+多条件搜索,Search & tokens,,Search & tokens
+clear search,Search & tokens,Font picker,Search & tokens
+虚拟列表,Split view,,Split view
+virtual list,Split view,Onscreen keyboard,Split view
+SplitView::navigate,Split view,,Split view
+列表详情,Split view,Split view,Split view
+窄屏,Split view,,Split view
+返回列表,Split view,Navigation & tools,Split view
+分栏详情,Split view,Split view,Split view
+Tab,Tab bar,Data table,Tab bar
+Tabs::labels,Segmented controls,,Segmented controls
+Tabs::icon_labels,Segmented controls,Segmented controls,Segmented controls
+日期切换,Segmented controls,,Segmented controls
+ActionButton::new,Buttons,,Buttons
+Dialog::open,Alerts & notices,,Alerts & notices
+确认替换,Alerts & notices,,Alerts & notices
+确认弹窗,Alerts & notices,Alerts & notices,Alerts & notices
+确认框,Alerts & notices,Alerts & notices,Alerts & notices
+无匹配,Empty state,,Empty state
+empty results,Empty state,Pagination,Empty state
+empty_state,Empty state,Empty state,Empty state
+重试,Empty state,Empty state,Empty state
+表格,Data table,Data table,Data table
+table sort,Data table,Data table,Data table

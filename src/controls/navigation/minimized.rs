@@ -44,6 +44,7 @@ pub struct ScrollingTabBar<T: 'static> {
     width: f32,
     accessory: Option<AnyElement>,
     edge: Option<(EdgeStyle, f32, f32)>,
+    radius: Pixels,
     change: Handler<T>,
 }
 impl<T: 'static> TabBar<T> {
@@ -61,6 +62,7 @@ impl<T: 'static> TabBar<T> {
             width: width.max(196.),
             accessory: None,
             edge: None,
+            radius: px(0.),
             change: Rc::new(choose),
         }
     }
@@ -70,6 +72,11 @@ impl<T: 'static> ScrollingTabBar<T> {
     /// bar to the sides and bottom of its scroll view.
     pub fn scroll_edge(mut self, style: EdgeStyle, sides: f32, bottom: f32) -> Self {
         self.edge = Some((style, sides.max(0.), bottom.max(0.)));
+        self
+    }
+    /// Match the bottom two corners of the enclosing scroll view.
+    pub fn edge_radius(mut self, radius: Pixels) -> Self {
+        self.radius = radius;
         self
     }
     /// The content is laid out inside a 52 pt tall, material-backed capsule.
@@ -90,6 +97,7 @@ impl<T: 'static> RenderOnce for ScrollingTabBar<T> {
             width,
             accessory,
             edge,
+            radius,
             change,
         } = self;
         let id = bar.id;
@@ -105,7 +113,8 @@ impl<T: 'static> RenderOnce for ScrollingTabBar<T> {
             s.slide.width(if s.small { 100. } else { 0. }, w, cx) * 0.01
         });
         let t = fraction(position);
-        let full_height = if bar.inline { 48. } else { 65. };
+        let full_height = bar.height();
+        let inset = bar.inset();
         let mini = 56.;
         let size = width - (width - mini) * ease(t * 1.2);
         let height = full_height + (mini - full_height) * t;
@@ -116,13 +125,18 @@ impl<T: 'static> RenderOnce for ScrollingTabBar<T> {
             .bottom_0()
             .w(px(size + elastic))
             .h(px(height))
-            .rounded(p.radius(12., 36.))
-            .bg(p.material(Glass::Regular, p.sheet_fill()))
+            .glass_surface(
+                p,
+                Glass::Regular,
+                p.radius(6. + inset, height * 0.5),
+                p.sheet_fill(),
+            )
             .shadow(p.floating_shadow(true));
         let name = current.title.clone();
         let glyph = current.icon;
         if t > 0. {
-            let x = 4. + (width - 8.) * (bar.active as f32 + 0.5) / bar.items.len() as f32;
+            let x =
+                inset + (width - 2. * inset) * (bar.active as f32 + 0.5) / bar.items.len() as f32;
             let left = (x - 0.5 * mini).max(0.) * (1. - ease((t * 1.45).min(1.)));
             let sym = icon(glyph, 23. + 2. * t, p.blue);
             let button = tap((ElementId::from(id), "expand"))
@@ -135,7 +149,7 @@ impl<T: 'static> RenderOnce for ScrollingTabBar<T> {
                 .opacity(fraction(t * 3.))
                 .aria_label(name)
                 .aria_expanded(false)
-                .child(p.feedback())
+                .with_feedback(p.feedback())
                 .child(sym)
                 .on_click(w.listener_for(&state, |s, _, _, cx| {
                     s.expand();
@@ -176,8 +190,7 @@ impl<T: 'static> RenderOnce for ScrollingTabBar<T> {
                     .bottom(px(up + 2. * t))
                     .h(px(52.))
                     .px(px(13.))
-                    .rounded(p.radius(12., 26.))
-                    .bg(p.material(Glass::Regular, p.sheet_fill()))
+                    .glass_surface(p, Glass::Regular, p.radius(12., 26.), p.sheet_fill())
                     .shadow(p.floating_shadow(false))
                     .child(view),
             );
@@ -192,7 +205,9 @@ impl<T: 'static> RenderOnce for ScrollingTabBar<T> {
             .relative()
             .when_some(edge, |d, (style, side, bottom)| {
                 let extra = if style == EdgeStyle::Soft { 44. } else { 6. };
-                let shadow = ScrollEdgeEffect::bottom(occupied + bottom + extra).style(style);
+                let shadow = ScrollEdgeEffect::bottom(occupied + bottom + extra)
+                    .style(style)
+                    .radius(radius);
                 d.child(
                     div()
                         .absolute()

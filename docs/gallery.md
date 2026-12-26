@@ -38,6 +38,8 @@ The [gallery root](../playground/gallery.rs) holds the focus handles, scroll pos
 
 ### Tables and visualizations
 
+- For clickable metrics, wrap `MetricCard::item` in `MetricCard::choice(control, index, count, selected_color)`. Pass the visible position, the visible count and `None` for inactive cells. Keep the stable ID on the control. The helper owns the first and last corners, selection tint and feedback.
+- Use `DataTable::header_row` for the heading and `tr` for each record. `append` lazily renders expanded content. `detail(value, leading)` aligns the note after a disclosure glyph and gap. The next record owns the separator. Show fields missing from the current column group.
 - Give `column_groups` an identity column and priority indices. Keep the current group's `start` offset so a resize can recompute the active group. Key expanded rows by record ID. Let the application sort rows or request a new ordering from its source.
 - Series must align one-to-one with labels. Use `None` for a gap. Non-finite values are treated as missing. `with_rank_axis` puts first place at the top of a line chart. A grouped bar chart uses zero as its baseline.
 - Supply a small, categorical matrix to `HeatMap`. Rows and columns follow first appearance, and duplicate pairs use the final record. Missing pairs leave an empty space. An explicit unknown value is still selectable. For tooltip fidelity supply the source text with `HeatCell::formatted`.

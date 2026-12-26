@@ -84,10 +84,12 @@ fn arrow(anchor: Rc<Cell<Bounds<Pixels>>>, p: Palette) -> impl IntoElement {
             let x = a.center().x.clamp(b.left() + px(30.), b.right() - px(30.));
             let y = if from_top { b.top() } else { b.bottom() };
             let sign = if from_top { -1. } else { 1. };
+            // Tangent at the rim and at the tip on both sides of the anchor.
+            let at = |dx: f32, dy: f32| point(x + px(dx), y + px(sign * dy));
             let mut path = PathBuilder::fill();
-            path.move_to(point(x - px(12.), y - px(sign)));
-            path.line_to(point(x, y + px(9. * sign)));
-            path.line_to(point(x + px(12.), y - px(sign)));
+            path.move_to(at(-15., -0.5));
+            path.cubic_bezier_to(at(0., 9.), at(-6., -0.5), at(-5., 9.));
+            path.cubic_bezier_to(at(15., -0.5), at(5., 9.), at(6., -0.5));
             path.close();
             if let Ok(path) = path.build() {
                 w.paint_path(
@@ -160,7 +162,7 @@ impl RenderOnce for Popover {
             .aria_label(label.clone())
             .aria_expanded(visible)
             .child(trigger)
-            .child(p.feedback())
+            .with_feedback(p.feedback())
             .on_click(move |_, w, cx| {
                 click(&!visible, w, cx);
                 cx.stop_propagation()

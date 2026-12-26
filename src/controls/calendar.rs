@@ -252,7 +252,7 @@ impl RenderOnce for CalendarView {
                         .px(px(8.))
                         .aria_label(title.clone())
                         .aria_expanded(jumping)
-                        .child(p.feedback())
+                        .with_feedback(p.feedback())
                         .child(bold(title.clone(), 16., p.ink))
                         .child(icon(
                             if jumping {
@@ -332,7 +332,7 @@ impl RenderOnce for CalendarView {
                     .justify_center()
                     .when(on, |r| r.bg(p.action_fill()))
                     .when(focused && date == d, |r| r.shadow(focus_ring(p.blue)))
-                    .when(allowed, |r| r.child(p.feedback()))
+                    .when(allowed, |r| r.with_feedback(p.feedback()))
                     .child(text(day.to_string(), 15., color).font_weight(if on {
                         FontWeight::SEMIBOLD
                     } else {

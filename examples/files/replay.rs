@@ -6,11 +6,7 @@ use gpui_liquid_glass::{Mode, Motion, Surface, appearance, capture};
 use std::{fs, time::Duration};
 
 pub(super) fn run(output: PathBuf) -> Result<()> {
-    // create_dir protects an existing directory from accidental overwrites.
-    if let Some(parent) = output.parent() {
-        fs::create_dir_all(parent)?;
-    }
-    fs::create_dir(&output)?;
+    capture::fresh_output(&output)?;
     let root = output.join("Field journal");
     fs::create_dir(&root)?;
     for folder in ["Campsites", "Observations", "Trail maps"] {

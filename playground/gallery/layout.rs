@@ -126,7 +126,7 @@ impl Gallery {
                             .h(px(39.))
                             .rounded(px(18.))
                             .bg(if selected { rgb(c) } else { p.shade(16) })
-                            .child(p.feedback())
+                            .with_feedback(p.feedback())
                             .child(icon(glyph, 18., if selected { ink } else { c }))
                             .child(bold(name, 14., ink))
                             .on_click(cx.listener(move |g, _, _, cx| {

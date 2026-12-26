@@ -223,9 +223,14 @@ impl Driver<'_> {
         self.draw(0.04);
         self.dispatch(Pointer::Up, end);
         self.settle();
+        // At 175% the 146-point gesture spans 255.5 device pixels. GPUI
+        // snaps the header to the pixel grid. Check the actual snap error.
+        let landed = self.at("photo-inspector", 0)?;
+        let scale = self.w.scale_factor();
+        let miss = (landed - end).map(|d| f32::from(d).abs() * scale);
         ensure!(
-            self.at("photo-inspector", 0)? == end,
-            "Inspector did not follow header"
+            miss.x <= 0.501 && miss.y <= 0.501,
+            "Inspector missed {end:?} at {scale}x, landed at {landed:?}, device error {miss:?}"
         );
         self.hit("pin-photo", 1)?;
         self.hit("inspected-photo", 2)?;

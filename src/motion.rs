@@ -125,6 +125,11 @@ impl Travel {
     fn advance(&mut self, spring: SpringConfig, now: Instant, reduce: bool) {
         let dt = now.duration_since(self.last).as_secs_f32();
         self.last = now;
+        // Consume idle time before a possible reversal without integrating
+        // a spring whose position and velocity are already exact.
+        if !self.moving() {
+            return;
+        }
         self.state = spring.step(self.state, self.target, dt);
         if reduce || spring.is_settled(self.state, self.target, 0.08) {
             self.state = SpringState {

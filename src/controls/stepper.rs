@@ -2,6 +2,8 @@
 use super::*;
 use std::ops::RangeInclusive;
 
+const HALF_WIDTH: f32 = 46.;
+
 #[derive(Clone, Copy)]
 struct Limits {
     min: i64,
@@ -143,6 +145,7 @@ impl RenderOnce for Stepper {
             s.value = value;
             s.change = self.change;
         });
+        let radius = p.radius(7., 17.);
         let half = |plus: bool| {
             let enabled = limits.next(value, plus, false) != value;
             let label = format!(
@@ -160,7 +163,6 @@ impl RenderOnce for Stepper {
                 let repeat = self.repeat;
                 tap(("part", plus as usize))
                     .relative()
-                    .child(p.feedback())
                     .on_mouse_down(
                         MouseButton::Left,
                         w.listener_for(&state, move |s, e: &MouseDownEvent, w, cx| {
@@ -203,8 +205,11 @@ impl RenderOnce for Stepper {
             };
             node.aria_label(label)
                 .h(px(34.))
-                .w(px(46.))
-                .rounded(p.radius(6., 17.))
+                .w(px(HALF_WIDTH))
+                .flex_shrink_0()
+                .rounded_l(if plus { px(0.) } else { radius })
+                .rounded_r(if plus { radius } else { px(0.) })
+                .when(enabled, |d| d.with_feedback(p.feedback().confined()))
                 .justify_center()
                 .child(icon(
                     if plus { Symbol::Plus } else { Symbol::Minus },
@@ -216,11 +221,16 @@ impl RenderOnce for Stepper {
         targets(
             self.id,
             row()
+                .relative()
                 .child(half(false))
-                .child(crate::components::rule(p))
+                .child(
+                    crate::components::rule(p)
+                        .absolute()
+                        .left(px(HALF_WIDTH - 0.5)),
+                )
                 .child(half(true)),
         )
-        .rounded(p.radius(7., 18.))
+        .rounded(radius)
         .bg(p.shade(if p.dark { 30 } else { 17 }))
         .flex_shrink_0()
         .id(self.id)

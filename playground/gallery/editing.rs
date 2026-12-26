@@ -153,7 +153,7 @@ impl Gallery {
                     .rounded_full()
                     .bg(p.control())
                     .aria_label(label)
-                    .child(p.row_feedback())
+                    .with_feedback(p.row_feedback())
                     .child(icon(glyph, 15., p.blue))
                     .child(text(label, 13., p.blue))
                     .child(icon(Icon::Plus, 12., p.blue))

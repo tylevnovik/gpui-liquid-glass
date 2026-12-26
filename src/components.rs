@@ -387,7 +387,9 @@ struct Interaction {
 
 #[derive(gpui::IntoElement)]
 pub struct Feedback {
-    radius: Pixels,
+    corners: Corners<AbsoluteLength>,
+    confined: bool,
+    inset: Pixels,
     hover: Rgba,
     down: Rgba,
     outline: Option<Rgba>,
@@ -397,13 +399,30 @@ pub struct Feedback {
 impl Feedback {
     pub fn new(radius: Pixels, hover: Rgba, down: Rgba) -> Self {
         Self {
-            radius,
+            corners: Corners::all(radius).map(|&r| r.into()),
+            confined: false,
+            inset: px(0.),
             hover,
             down,
             outline: None,
             glass: None,
             base: None,
         }
+    }
+
+    /// Keep a joined cell or an already filled key inside its own outline.
+    /// Pressure still drives the light, tint and release spring.
+    pub fn confined(mut self) -> Self {
+        self.confined = true;
+        self.base = None;
+        self
+    }
+
+    /// Leave a quiet margin between an inset highlight and a separator.
+    /// Only the painted plane shrinks. The whole row stays interactive.
+    pub fn inset(mut self, margin: Pixels) -> Self {
+        self.inset = margin.max(px(0.));
+        self.confined()
     }
 
     /// A data mark must keep its area and encoded colour. Move a thin
@@ -421,6 +440,45 @@ impl Feedback {
         self
     }
 }
+
+/// Set the host's corners before attaching feedback and add the label last.
+/// GPUI clips descendants to a rectangle, even for a rounded parent.
+pub trait ControlStyle: Styled + ParentElement {
+    /// Use one radius for the fill, its glass rim, shadows and keyboard focus.
+    /// Regular, Sidebar and Frosted surfaces support custom corner radii.
+    fn glass_surface(self, p: Palette, role: Glass, radius: Pixels, fallback: Rgba) -> Self {
+        #[cfg(windows)]
+        let fill = if p.glass {
+            role.rounded_background(p.dark, radius.into())
+        } else {
+            fallback.into()
+        };
+        #[cfg(not(windows))]
+        let fill = p.material(role, fallback);
+        self.rounded(radius).bg(fill)
+    }
+
+    /// Copy all four host corners, including square seams of joined controls.
+    /// Without an explicit shape the feedback keeps its standalone default.
+    fn with_feedback(mut self, mut feedback: Feedback) -> Self {
+        let c = &self.style().corner_radii;
+        if c.top_left.is_some()
+            || c.top_right.is_some()
+            || c.bottom_right.is_some()
+            || c.bottom_left.is_some()
+        {
+            feedback.corners = Corners {
+                top_left: c.top_left.unwrap_or_default(),
+                top_right: c.top_right.unwrap_or_default(),
+                bottom_right: c.bottom_right.unwrap_or_default(),
+                bottom_left: c.bottom_left.unwrap_or_default(),
+            };
+        }
+        self.child(feedback)
+    }
+}
+impl<T: Styled + ParentElement> ControlStyle for T {}
+
 impl RenderOnce for Feedback {
     fn render(self, w: &mut Window, cx: &mut App) -> impl IntoElement {
         let state = w.use_keyed_state("control-feedback", cx, |_, _| Interaction::default());
@@ -434,14 +492,22 @@ impl RenderOnce for Feedback {
             (s.hover.level(s.over, w, cx), pressure, s.contact)
         });
         let down = pressure.clamp(0., 1.);
-        let inset = if self.glass.is_some() { 0. } else { 1.4 * down };
-        let expansion = if elastic {
+        let inset = if self.confined || self.glass.is_some() {
+            0.
+        } else {
+            1.4 * down
+        };
+        let expansion = if elastic && !self.confined {
             pressure + 0.22 * hover * (1. - down)
         } else {
             0.
         };
-        let dx = px(inset - expansion * if self.base.is_some() { 3.4 } else { 1.3 });
-        let dy = px(inset - expansion * if self.base.is_some() { 1.8 } else { 0.8 });
+        let dx = self.inset + px(inset - expansion * if self.base.is_some() { 3.4 } else { 1.3 });
+        let dy = self.inset + px(inset - expansion * if self.base.is_some() { 1.8 } else { 0.8 });
+        let c = self
+            .corners
+            .to_pixels(w.rem_size())
+            .map(|&r| (r - dy.max(px(0.))).max(px(0.)));
         let shape = || {
             div()
                 .absolute()
@@ -449,7 +515,10 @@ impl RenderOnce for Feedback {
                 .right(dx)
                 .top(dy)
                 .bottom(dy)
-                .rounded(self.radius)
+                .rounded_tl(c.top_left)
+                .rounded_tr(c.top_right)
+                .rounded_bl(c.bottom_left)
+                .rounded_br(c.bottom_right)
         };
         div()
             .absolute()
@@ -535,10 +604,10 @@ impl RenderOnce for Feedback {
                                     (at.x / bounds.size.width.max(px(1.))).clamp(0., 1.),
                                     (at.y / bounds.size.height.max(px(1.))).clamp(0., 1.),
                                 ];
-                                w.paint_quad(fill(
-                                    bounds,
-                                    p.lit(Glass::Contact, light, tint(0xffffff, 18)),
-                                ));
+                                w.paint_quad(
+                                    fill(bounds, p.lit(Glass::Contact, light, tint(0xffffff, 18)))
+                                        .corner_radii(c.clamp_radii_for_quad_size(bounds.size)),
+                                );
                             },
                         )
                         .absolute()
@@ -596,7 +665,7 @@ pub fn button(
             p.control()
         })
         .relative()
-        .child(if primary {
+        .with_feedback(if primary {
             p.primary_feedback()
         } else {
             p.feedback()
@@ -632,7 +701,7 @@ pub fn tool(
             p.control()
         })
         .relative()
-        .child(p.feedback())
+        .with_feedback(p.feedback())
         .when(p.glass, |d| d.border_0().when(!active, |d| d.bg(rgba(0))))
         .child(icon(glyph, 16., if active { p.blue } else { p.muted }))
         .tooltip(move |window, cx| Tooltip::new(tip).build(window, cx))
@@ -724,6 +793,19 @@ impl Default for Labels {
     }
 }
 impl Labels {
+    /// Install with `cx.set_global(Labels::chinese())` before building a Chinese UI.
+    pub const fn chinese() -> Self {
+        Self {
+            minimize: "最小化",
+            maximize: "最大化",
+            restore: "还原",
+            close: "关闭",
+            cancel: "取消",
+            dismiss: "关闭通知",
+            appearance: "外观、材质与动效",
+        }
+    }
+
     pub fn get(cx: &App) -> Self {
         cx.try_global::<Self>().copied().unwrap_or_default()
     }

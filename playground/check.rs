@@ -186,6 +186,24 @@ pub async fn run(
         })??;
     }
     capture::set_frame_time(None);
+    #[cfg(windows)]
+    if std::env::var("GLASS_CHECK_BACKDROP").as_deref() == Ok("1") {
+        let pairs = gpui_renderer_d3d11::glass::profile::checked_pairs();
+        ensure!(pairs.frames > 0, "No paired renderer checks ran");
+        println!(
+            "Verified {} pixel-identical pairs against separate backdrop draws",
+            pairs.frames
+        );
+        println!(
+            "Backdrop bytes {} -> {}, quad draws {} -> {}",
+            pairs.reference_bytes, pairs.actual_bytes, pairs.reference_draws, pairs.actual_draws
+        );
+        ensure!(
+            pairs.actual_bytes <= pairs.reference_bytes
+                && pairs.actual_draws <= pairs.reference_draws,
+            "The optimized pass costs more than the unbatched reference"
+        );
+    }
     println!("Native checks finished in {}", dir.display());
     Ok(())
 }

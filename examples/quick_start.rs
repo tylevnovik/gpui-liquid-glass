@@ -11,6 +11,15 @@ use gpui_liquid_glass::{
     surfaces::{Scene, panel, toolbar},
 };
 
+const CHINESE: bool = false;
+const fn label(en: &'static str, zh: &'static str) -> &'static str {
+    if CHINESE { zh } else { en }
+}
+const TITLE: &str = label("Backdrop", "背景");
+fn caption(scene: Scene) -> &'static str {
+    label(scene.name(), scene.chinese_name())
+}
+
 struct Sample {
     scene: Scene,
     preview: Scene,
@@ -21,13 +30,13 @@ impl Render for Sample {
     fn render(&mut self, w: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let p = Palette::get(cx);
         let mode = appearance::current(cx).mode;
-        let modes = Tabs::labels(
+        let modes = Tabs::segments(
             "appearance",
             p,
             [
-                ("Light", Mode::Light),
-                ("System", Mode::System),
-                ("Dark", Mode::Dark),
+                (label("Light", "浅色"), Mode::Light),
+                (label("System", "跟随系统"), Mode::System),
+                (label("Dark", "深色"), Mode::Dark),
             ]
             .map(|(label, value)| (label, mode == value, value)),
             false,
@@ -35,23 +44,28 @@ impl Render for Sample {
         );
         let scenes = Picker::new(
             "scene",
-            "Scene",
+            label("Scene", "场景"),
             Scene::ALL
                 .into_iter()
-                .map(|s| Choice::new(s.name(), self.preview == s, s))
+                .map(|s| Choice::new(caption(s), self.preview == s, s))
                 .collect(),
             cx.listener(|this, &s: &Scene, _, cx| {
                 this.preview = s;
                 cx.notify();
             }),
         );
-        let apply = button("apply", Icon::Check, "Apply", true, cx).on_click(cx.listener(
-            |this, _, _, cx| {
+        let apply = button("apply", Icon::Check, label("Apply", "应用"), true, cx).on_click(
+            cx.listener(|this, _, _, cx| {
                 this.scene = this.preview;
-                this.toast.done(format!("{} applied", this.scene.name()));
+                let name = caption(this.scene);
+                this.toast.done(if CHINESE {
+                    format!("已应用{name}")
+                } else {
+                    format!("{name} applied")
+                });
                 cx.notify();
-            },
-        ));
+            }),
+        );
         let message = self
             .toast
             .layer(Placement::Bottom, w, cx, |this| &mut this.toast);
@@ -62,16 +76,16 @@ impl Render for Sample {
             .justify_center()
             .gap(px(18.))
             .bg(self.scene.background(p))
-            .child(toolbar(p).child(modes))
+            .child(toolbar(p).child(modes.in_toolbar()))
             .child(
                 panel(p)
                     .w(px(364.))
                     .child(
                         row()
                             .w_full()
-                            .child(bold("Backdrop", 22., p.ink))
+                            .child(bold(TITLE, 22., p.ink))
                             .child(gap())
-                            .child(text(self.scene.name(), 13., p.muted)),
+                            .child(text(caption(self.scene), 13., p.muted)),
                     )
                     .child(
                         div()
@@ -87,9 +101,14 @@ impl Render for Sample {
 }
 
 fn main() {
-    gpui_liquid_glass::run("Backdrop", Settings::default(), |_, _| Sample {
-        scene: Scene::Tide,
-        preview: Scene::Sunset,
-        toast: Notice::default(),
+    gpui_liquid_glass::run(TITLE, Settings::default(), |_, cx| {
+        if CHINESE {
+            cx.set_global(gpui_liquid_glass::components::Labels::chinese());
+        }
+        Sample {
+            scene: Scene::Tide,
+            preview: Scene::Sunset,
+            toast: Notice::default(),
+        }
     });
 }

@@ -1,8 +1,8 @@
 //! A client of the public APIs. All of the data below is local and synthetic.
 use super::*;
 use glass::{
-    Autocomplete, Chart, ChartKind, Choice, DataTable, Form, GraphView, HeatCell, HeatMap,
-    MetricCard, PageAction, Pagination, Pane, Picker, Series, SplitView, Suggestion,
+    Autocomplete, Chart, ChartKind, Choice, ControlStyle, DataTable, Form, GraphView, HeatCell,
+    HeatMap, MetricCard, PageAction, Pagination, Pane, Picker, Series, SplitView, Suggestion,
     SuggestionAction, Suggestions, Switch, Timeline, WindowShell, action_menu, button,
     components::{tap, tint},
     empty_state,

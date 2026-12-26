@@ -50,6 +50,9 @@ impl Motion {
         let target = if self.open { 1. } else { 0. };
         let mut moving = false;
         for (state, spring) in self.modes.iter_mut().zip(springs) {
+            if state.position == target && state.velocity == 0. {
+                continue;
+            }
             let spring = self.dynamics.spring(spring);
             if !dt.is_zero() && !reduce {
                 *state = spring.step(*state, target, dt.as_secs_f32());

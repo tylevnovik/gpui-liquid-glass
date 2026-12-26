@@ -5,13 +5,10 @@ use gpui_liquid_glass::{
     Mode, Motion, Surface, appearance,
     capture::{self, Pointer},
 };
-use std::{fs, path::PathBuf};
+use std::path::PathBuf;
 
 pub(super) fn run(output: PathBuf) -> Result<()> {
-    if let Some(parent) = output.parent() {
-        fs::create_dir_all(parent)?;
-    }
-    fs::create_dir(&output)?;
+    capture::fresh_output(&output)?;
     let settings = Settings {
         mode: Mode::Light,
         motion: Motion::Full,

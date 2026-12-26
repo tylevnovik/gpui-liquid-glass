@@ -2,6 +2,10 @@
 //! identifier for every interactive row, independent of its current position.
 use super::*;
 
+fn group_radius(p: Palette) -> Pixels {
+    p.radius(9., crate::surfaces::metrics::LIST_RADIUS)
+}
+
 /// Header, rounded group of rows with inset separators, and an optional footer.
 #[derive(gpui::IntoElement)]
 pub struct ListSection {
@@ -38,12 +42,18 @@ impl RenderOnce for ListSection {
         let p = Palette::get(cx);
         let mut list = col()
             .w_full()
-            .rounded(p.radius(9., 19.))
+            .rounded(group_radius(p))
             .bg(p.panel())
             .overflow_hidden();
         for (i, row) in self.items.into_iter().enumerate() {
             if i > 0 {
-                list = list.child(div().h(px(1.)).ml(px(self.inset)).bg(p.shade(24)))
+                list = list.child(
+                    div()
+                        .h(px(1.))
+                        .ml(px(self.inset))
+                        .mr(px(15.))
+                        .bg(p.shade(24)),
+                )
             }
             list = list.child(row)
         }
@@ -182,7 +192,8 @@ impl RenderOnce for ListRow {
                 row().id(self.id).role(Role::Button)
             } else {
                 tap(self.id)
-                    .child(p.row_feedback())
+                    .rounded(group_radius(p))
+                    .with_feedback(p.row_feedback().inset(px(4.)))
                     .on_click(move |_, w, cx| run(&(), w, cx))
             };
             base.relative()
@@ -264,7 +275,8 @@ impl RenderOnce for Disclosure {
             .gap(px(9.))
             .aria_label(label.clone())
             .aria_expanded(open)
-            .child(p.row_feedback())
+            .rounded(group_radius(p))
+            .with_feedback(p.row_feedback().inset(px(4.)))
             .child(triangle(p, t))
             .child(text(label, 15., p.ink).flex_1().truncate())
             .when_some(value, |d, v| d.child(text(v, 14., p.muted)))

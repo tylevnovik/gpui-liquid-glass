@@ -14,7 +14,12 @@ impl Render for DragImage {
             .rounded(px(14.))
             .overflow_hidden()
             .shadow(Palette::get(cx).floating_shadow(true))
-            .child(img(self.0.clone()).object_fit(ObjectFit::Cover).size_full())
+            .child(
+                img(self.0.clone())
+                    .object_fit(ObjectFit::Cover)
+                    .size_full()
+                    .rounded(px(14.)),
+            )
     }
 }
 pub enum ImageWellEvent {
@@ -129,6 +134,11 @@ impl RenderOnce for ImageWell {
                 .child(icon(Symbol::ImagePlus, 27., p.blue))
                 .child(text(title, 14., p.blue))
         };
-        targets(id, div().size_full().child(well.child(p.row_feedback())))
+        targets(
+            id,
+            div()
+                .size_full()
+                .child(well.with_feedback(p.row_feedback())),
+        )
     }
 }

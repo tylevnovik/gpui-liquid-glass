@@ -1,6 +1,6 @@
 //! Compact, actionable horizontal bars for non-negative counts.
 //! The caller owns ordering, filtering, and the destination of each row.
-use super::{Palette, bold, col, tap, text, tint};
+use super::{ControlStyle, Palette, bold, col, tap, text, tint};
 use gpui_kit::{component::tooltip::Tooltip, prelude::*, *};
 use std::rc::Rc;
 
@@ -84,7 +84,7 @@ pub fn ranked_bars<T: 'static>(
             .aria_label(accessible.clone())
             .focus_visible(move |s| s.bg(rgb(p.sheet)).shadow(super::focus_ring(p.blue)))
             .relative()
-            .child(p.row_feedback())
+            .with_feedback(p.row_feedback())
             .child(
                 text(format!("{:02}", i + 1), 11.5, p.muted)
                     .w(rank_width)
