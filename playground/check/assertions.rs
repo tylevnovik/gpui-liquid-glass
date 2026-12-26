@@ -184,6 +184,7 @@ impl Driver<'_> {
         self.click(self.at("view", 1)?);
         self.settle();
         self.save("controls")?;
+        self.check_long_picker()?;
         let card = self.rect("preset-card", 0)?;
         self.click(self.at("picker", 0)?);
         self.settle();

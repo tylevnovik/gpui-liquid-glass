@@ -20,7 +20,83 @@ struct Layer {
     frame: Frame,
     pressure: f32,
     marker_y: f32,
+    scroll_y: f32,
     intensity: f32,
+}
+
+// The positioner rounds its displacement relative to its own layout bounds.
+// Correct the actual result instead of predicting the origin from the trigger
+// (which breaks for scrolled parents and half-pixel coordinates). Prepaint
+// the whole subtree together so its hitboxes and glyphs stay registered.
+struct AlignedPopup {
+    trigger: Rc<Cell<Bounds<Pixels>>>,
+    source_top: Pixels,
+    child: AnyElement,
+}
+
+fn baseline_adjustment(trigger: Pixels, popup: Pixels, source: Pixels, scale: f32) -> Pixels {
+    let delta = trigger - popup - source;
+    // A real flip or viewport constraint must take precedence over alignment.
+    if delta.abs() <= px(0.501 + 1. / scale) {
+        delta
+    } else {
+        px(0.)
+    }
+}
+
+impl Element for AlignedPopup {
+    type RequestLayoutState = ();
+    type PrepaintState = ();
+
+    fn id(&self) -> Option<ElementId> {
+        None
+    }
+    fn source_location(&self) -> Option<&'static std::panic::Location<'static>> {
+        None
+    }
+
+    fn request_layout(
+        &mut self,
+        _: Option<&GlobalElementId>,
+        _: Option<&InspectorElementId>,
+        w: &mut Window,
+        cx: &mut App,
+    ) -> (LayoutId, ()) {
+        (self.child.request_layout(w, cx), ())
+    }
+
+    fn prepaint(
+        &mut self,
+        _: Option<&GlobalElementId>,
+        _: Option<&InspectorElementId>,
+        bounds: Bounds<Pixels>,
+        _: &mut (),
+        w: &mut Window,
+        cx: &mut App,
+    ) {
+        let delta = baseline_adjustment(
+            self.trigger.get().top(),
+            bounds.top(),
+            self.source_top,
+            w.scale_factor(),
+        );
+        let mut offset = w.element_offset();
+        offset.y = w.pixel_snap(offset.y) + delta;
+        w.with_absolute_element_offset(offset, |w| self.child.prepaint(w, cx));
+    }
+
+    fn paint(
+        &mut self,
+        _: Option<&GlobalElementId>,
+        _: Option<&InspectorElementId>,
+        _: Bounds<Pixels>,
+        _: &mut (),
+        _: &mut (),
+        w: &mut Window,
+        cx: &mut App,
+    ) {
+        self.child.paint(w, cx);
+    }
 }
 
 /// An action menu does not store a selection. Even repeated invocations
@@ -140,24 +216,27 @@ impl State {
         self.confirmed = false;
         self.plan = plan;
         self.scroll
-            .set_offset(point(px(0.), px(-(plan.first as f32) * ROW)));
+            .set_offset(point(px(0.), px(-(plan.first as f32) * plan.row_height)));
         if self.active != self.pivot {
             self.scroll.scroll_to_item(self.active);
         }
         self.motion.toward(true);
     }
 
-    fn row_at(&self, at: Point<Pixels>) -> Option<usize> {
+    fn row_at(&self, at: Point<Pixels>, count: usize, w: &Window) -> Option<usize> {
         let bounds = self.scroll.bounds();
         if !bounds.contains(&at) || !self.visible.get().contains(&at) {
             return None;
         }
-        let y = at.y - bounds.top() - self.scroll.offset().y;
-        let i = (f32::from(y) / ROW).floor() as usize;
-        let middle = bounds.top() + self.scroll.offset().y + px((i as f32 + 0.5) * ROW);
+        let (i, middle) = self.plan.row_at(
+            f32::from(at.y - bounds.top()),
+            w.pixel_snap(self.scroll.offset().y).into(),
+            count,
+            w.scale_factor(),
+        )?;
         self.visible
             .get()
-            .contains(&point(at.x, middle))
+            .contains(&point(at.x, bounds.top() + px(middle)))
             .then_some(i)
     }
 }
@@ -297,6 +376,7 @@ impl<A: Clone + 'static> Menu<A> {
                     s.pivot,
                     self.top_inset,
                     glass,
+                    w.pixel_snap(px(ROW)).into(),
                 ));
             }
             cx.notify();
@@ -328,7 +408,7 @@ impl<A: Clone + 'static> Menu<A> {
             return;
         }
         let s = self.state.read(cx);
-        if let Some(i) = s.row_at(at) {
+        if let Some(i) = s.row_at(at, self.choices.len(), w) {
             self.choose(i, w, cx);
         } else if !s.anchor.get().contains(&at) {
             self.set_open(false, w, cx);
@@ -425,7 +505,7 @@ impl<A: Clone + 'static> Menu<A> {
 
     fn list(&self, button: &Button<A>, p: Palette, shape: &Shape, layer: Layer, cx: &App) -> Div {
         let s = self.state.read(cx);
-        let offset = f32::from(s.scroll.offset().y);
+        let offset = layer.scroll_y;
         let mut list = col().size_full();
         for (i, c) in self.choices.iter().enumerate() {
             if c.heading {
@@ -433,10 +513,10 @@ impl<A: Clone + 'static> Menu<A> {
                     row()
                         .w_full()
                         .px(px(11.))
-                        .h(px(ROW))
+                        .h(px(shape.row_height))
                         .flex_shrink_0()
                         .gap(px(9.))
-                        .opacity(shape.row_alpha(offset + i as f32 * ROW))
+                        .opacity(shape.row_alpha(offset + i as f32 * shape.row_height))
                         .child(bold(c.label.clone(), 11.5, p.muted).truncate())
                         .child(div().flex_1().h(px(1.)).bg(p.stroke()))
                         .id(("group", i))
@@ -453,19 +533,19 @@ impl<A: Clone + 'static> Menu<A> {
             let click = self.clone();
             let press = self.state.clone();
             let name = c.label.clone();
-            let row_y = offset + i as f32 * ROW;
-            let shared = c.selected && shape.shared_value;
+            let row_y = offset + i as f32 * shape.row_height;
+            let shared = c.selected && shape.shared_shift.is_some();
             let opacity = shape.row_alpha(row_y);
             let row = row()
                 .id(("choice", i))
                 .w_full()
                 .relative()
                 .px(px(10.))
-                .h(px(ROW))
+                .h(px(shape.row_height))
                 .flex_shrink_0()
                 .gap(px(7.))
                 .opacity(opacity)
-                .rounded(p.radius(5., ROW / 2.))
+                .rounded(p.radius(5., shape.row_height / 2.))
                 .role(Role::ListBoxOption)
                 .aria_selected(c.selected)
                 .aria_label(format!("{name} {}", c.hint))
@@ -544,8 +624,8 @@ impl<A: Clone + 'static> Menu<A> {
                         .top(px(y + squeeze))
                         .left(px(2. * squeeze))
                         .right(px(2. * squeeze))
-                        .h(px(ROW - 2. * squeeze))
-                        .rounded(px(ROW * 0.5))
+                        .h(px(shape.row_height - 2. * squeeze))
+                        .rounded(px(shape.row_height * 0.5))
                         .bg(tint(
                             p.blue,
                             (if p.dark { 57 } else { 29 }) + (layer.pressure * 22.) as u8,
@@ -578,7 +658,7 @@ impl<A: Clone + 'static> Menu<A> {
         w: &mut Window,
         cx: &App,
         layer: Layer,
-    ) -> (Anchor, Pixels, Div) {
+    ) -> (Anchor, Pixels, AnyElement) {
         let s = self.state.read(cx);
         let anchor = s.anchor.get();
         let plan = s.plan;
@@ -595,14 +675,14 @@ impl<A: Clone + 'static> Menu<A> {
             shape.confirm(width, layer.frame);
         } else if p.glass
             && button.carries_value()
-            && shape.detail < 1.
             && let Some(index) = self.choices.iter().position(|c| c.selected)
         {
-            let row = index as f32 * ROW + f32::from(s.scroll.offset().y);
-            shape.shared_value = shape.aligned(row, anchor.size.height.into());
+            shape.track_selection(plan, anchor.size.height.into(), index, layer.scroll_y);
         }
         let offset = if p.glass {
-            -anchor.size.height - px(shape.source_top)
+            let offset = -anchor.size.height - px(shape.source_top);
+            shape.snap_source(w.pixel_snap(px(shape.source_top)).into());
+            offset
         } else {
             px(GAP)
         };
@@ -631,7 +711,7 @@ impl<A: Clone + 'static> Menu<A> {
                     .child(lens::surface(p, layer.frame, layer.pressure))
                     .when(shape.caption > 0., |d| {
                         let label = button
-                            .face(p, false, shape.shared_value)
+                            .face(p, false, shape.shared_shift.is_some())
                             .absolute()
                             .w(anchor.size.width)
                             .h(anchor.size.height)
@@ -645,8 +725,8 @@ impl<A: Clone + 'static> Menu<A> {
                         });
                         d.child(label)
                     })
-                    .when(shape.shared_value, |d| {
-                        d.child(button.aligned_value(p, s, &shape, width))
+                    .when_some(shape.shared_shift, |d, shift| {
+                        d.child(button.aligned_value(p, s, &shape, width, shift))
                     })
                     .on_mouse_move(|_, w, _| w.refresh())
                     .on_mouse_down(MouseButton::Left, move |e, w, cx| {
@@ -688,6 +768,16 @@ impl<A: Clone + 'static> Menu<A> {
                 #[cfg(feature = "capture")]
                 crate::capture::record("sheet-menu", &bounds, _cx)
             });
+        let host = if p.glass {
+            AlignedPopup {
+                trigger: s.anchor.clone(),
+                source_top: px(shape.source_top),
+                child: host.into_any_element(),
+            }
+            .into_any_element()
+        } else {
+            host.into_any_element()
+        };
         (corner, offset, host)
     }
 }
@@ -697,9 +787,9 @@ impl<A: Clone + 'static> Button<A> {
         matches!(self.kind, Style::End | Style::Start)
     }
 
-    // Opening and cancelling can share one value on the trigger baseline.
-    // Never transport a different row's text through the list.
-    fn aligned_value(&self, p: Palette, s: &State, shape: &Shape, width: f32) -> Div {
+    // Keep one label until its list row is fully legible. The vertical shift
+    // is zero unless a window edge requires the list to move.
+    fn aligned_value(&self, p: Palette, s: &State, shape: &Shape, width: f32, shift: f32) -> Div {
         let anchor = s.anchor.get();
         let right = self.kind == Style::End;
         let from_x = f32::from(s.value_x.get())
@@ -719,7 +809,8 @@ impl<A: Clone + 'static> Button<A> {
             };
         let t = shape.label;
         let left = (from_x + t * (to_x - from_x)).max(15.);
-        let top = shape.source_top + (f32::from(anchor.size.height) - ROW) * 0.5;
+        let top =
+            shape.source_top + (f32::from(anchor.size.height) - shape.row_height) * 0.5 + shift;
         let (value, hint) = self.value();
         let hint_alpha = if self.inline_hint() {
             1.
@@ -731,7 +822,7 @@ impl<A: Clone + 'static> Button<A> {
             .absolute()
             .left(px(left))
             .top(px(top))
-            .h(px(ROW))
+            .h(px(shape.row_height))
             .w(px(
                 (shape.width - left - (31. * (1. - t) + end_inset * t)).max(0.)
             ))
@@ -838,6 +929,7 @@ impl<A: Clone + 'static> RenderOnce for Button<A> {
                     s.pivot,
                     self.top_inset,
                     p.glass,
+                    w.pixel_snap(px(ROW)).into(),
                 )
             };
             if s.confirmed && s.opened.is_some() && frame.is_none_or(|f| f.height <= 0.) {
@@ -847,7 +939,7 @@ impl<A: Clone + 'static> RenderOnce for Button<A> {
             let layer = frame.map(|frame| {
                 if !s.confirmed {
                     let plan = plan(s);
-                    if plan.rows != s.plan.rows {
+                    if plan.rows != s.plan.rows || plan.row_height != s.plan.row_height {
                         s.scroll.scroll_to_item(s.active);
                     }
                     s.plan = plan;
@@ -855,7 +947,12 @@ impl<A: Clone + 'static> RenderOnce for Button<A> {
                 Layer {
                     frame,
                     pressure: s.press.level(s.dragged_from.is_some(), w, cx),
-                    marker_y: s.marker.follow(s.active as f32 * ROW, w, cx),
+                    scroll_y: w
+                        .pixel_snap(px(s
+                            .plan
+                            .scroll_y(s.scroll.offset().y.into(), self.choices.len())))
+                        .into(),
+                    marker_y: s.marker.follow(s.active as f32 * s.plan.row_height, w, cx),
                     intensity: s.highlight.level(s.marked, w, cx),
                 }
             });
@@ -1011,5 +1108,22 @@ impl<A: Clone + 'static> RenderOnce for Button<A> {
                 }
             })
             .child(select)
+    }
+}
+
+#[cfg(test)]
+mod baseline_tests {
+    use super::{baseline_adjustment, px};
+    #[test]
+    fn correct_the_observed_origin_at_half_pixels_but_respect_window_edges() {
+        let scale = 1.5;
+        let trigger = px(151. / scale);
+        for (frame, source) in [(145., 6.), (145., 7.), (146., 6.), (144., 6.)] {
+            let frame = px(frame / scale);
+            let source = px(source / scale);
+            let delta = baseline_adjustment(trigger, frame, source, scale);
+            assert!((trigger - (frame + source + delta)).abs() < px(0.001));
+        }
+        assert_eq!(baseline_adjustment(trigger, px(0.), px(6.), scale), px(0.));
     }
 }

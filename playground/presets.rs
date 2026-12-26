@@ -1,5 +1,7 @@
 //! A small usable form, with a measured glass rim and session-local presets.
 use super::*;
+#[cfg(feature = "capture")]
+mod replay;
 use glass::{
     Choice, Dynamics, Mode, Optics, Picker, PickerStyle, Question, Surface, Switch, button,
     components::hairline,
