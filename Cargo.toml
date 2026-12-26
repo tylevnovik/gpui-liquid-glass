@@ -24,6 +24,10 @@ name = "popup_bounds"
 required-features = ["capture"]
 
 [[example]]
+name = "document_highlights"
+required-features = ["capture"]
+
+[[example]]
 name = "solid_overlay"
 required-features = ["capture"]
 

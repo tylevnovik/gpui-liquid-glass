@@ -22,6 +22,10 @@ python -B scripts/test-search.py
 
 Run `cargo run --locked --no-default-features --features capture --example solid_overlay` on Windows. A sidebar, toolbar, form panel and document straddle black and white backgrounds in each theme. The two center samples must match each other and the expected sheet color. This checks the fallback used for solid material and disabled transparency. Mica keeps its separate tint.
 
+## Document matches
+
+Run `cargo run --locked --features capture --example document_highlights -- target/highlight-check` with a fresh output path. The example checks forward and reverse jumps in wrapped mixed-language text and verifies that a later repaint preserves the manual scroll offset. Inspect the active and secondary marks in the light and narrow dark frames. Omit the output path to run the assertions without saving images.
+
 ## Native checks
 
 Start in the repository root. Use fresh output folders. The file browser check refuses an existing destination, then creates its own synthetic directory inside the new destination.

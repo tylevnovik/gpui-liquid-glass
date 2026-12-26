@@ -137,6 +137,26 @@ Use an invariant ID. Give each option a primary label and an optional short hint
 
 ![A single anchored surface with descriptions beside preset names](media/menu.png)
 
+## Highlight document matches
+
+[HighlightedText](../examples/document_highlights.rs) takes the displayed text, UTF-8 byte ranges and an optional active index in the original order. It ignores invalid ranges and merges overlapping passive highlights. The active match retains its own color and weight. Keep the query, result list and active index in the view.
+
+```rust
+// Run on Next or Previous, once the new active result is known.
+self.pane.glide.cancel();
+self.reveal.request(); // A retained MatchReveal
+cx.notify();
+
+// In render, inside the tracked scroll container.
+let content = HighlightedText::new(text, hits, active)
+    .reveal(&self.reveal, &self.pane.scroll, 48.)
+    .build(p)
+    .text_size(px(16.))
+    .line_height(px(26.));
+```
+
+The request uses the text layout after wrapping. A repaint alone will not move the viewport. Use one request per text block and cancel it on deselection. Omit `.reveal(...)` for passive highlighting. The host supplies ranges for the exact displayed string and handles navigation between documents.
+
 ## Show counts by interval
 
 [Histogram](../playground/gallery/community.rs) keeps intervals in the supplied order. Use a unique key, a short caption, an optional count, an RGB color and a typed action for each `HistogramBin`. The host chooses interval boundaries. The highest observed count sets the scale. A zero remains actionable. A missing observation displays a dash and skips keyboard focus.
