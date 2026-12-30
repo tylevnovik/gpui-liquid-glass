@@ -113,6 +113,8 @@ pub struct Sheet {
     medium: f32,
     close: Option<SharedString>,
     trailing: Option<AnyElement>,
+    fixed: Option<AnyElement>,
+    scroll: Option<ScrollHandle>,
     expandable: bool,
 }
 impl Sheet {
@@ -135,6 +137,8 @@ impl Sheet {
             medium: 364.,
             close: None,
             trailing: None,
+            fixed: None,
+            scroll: None,
             expandable: true,
         }
     }
@@ -152,6 +156,19 @@ impl Sheet {
     }
     pub fn trailing(mut self, button: impl IntoElement) -> Self {
         self.trailing = Some(button.into_any_element());
+        self
+    }
+    /// Keep a compact filter, segmented control or validation message below
+    /// the title. Only the body scrolls. The header must fit the smaller detent.
+    pub fn fixed_header(mut self, header: impl IntoElement) -> Self {
+        self.fixed = Some(header.into_any_element());
+        self
+    }
+    /// Give the host control of the body scroll position and show a vertical
+    /// scrollbar. Keep the handle on the view. Switch or reset it when moving
+    /// to another draft. A pop-up in the body can share this handle.
+    pub fn track_scroll(mut self, handle: &ScrollHandle) -> Self {
+        self.scroll = Some(handle.clone());
         self
     }
     pub fn expandable(mut self, can_expand: bool) -> Self {
@@ -174,6 +191,8 @@ impl RenderOnce for Sheet {
             medium,
             close,
             trailing,
+            fixed,
+            scroll,
             expandable,
         } = self;
         let shown = detent.is_some();
@@ -332,6 +351,14 @@ impl RenderOnce for Sheet {
         let settle = frame.height;
         let opacity = (frame.depth * 1.5).clamp(0., 1.);
         let angle = p.radius(13., 29. + held * 2.);
+        let body = div()
+            .size_full()
+            .id((ElementId::from(id), "body"))
+            .overflow_y_scroll()
+            .when_some(scroll.as_ref(), |d, handle| {
+                d.pr(px(10.)).track_scroll(handle)
+            })
+            .child(content);
         let panel = col()
             .absolute()
             .w(width)
@@ -354,15 +381,20 @@ impl RenderOnce for Sheet {
             )
             .child(grab)
             .child(head)
+            .when_some(fixed, |d, header| {
+                d.child(div().w_full().mt(px(8.)).flex_shrink_0().child(header))
+            })
             .child(
                 div()
+                    .relative()
                     .w_full()
                     .flex_1()
                     .min_h_0()
                     .mt(px(12.))
-                    .id((ElementId::from(id), "body"))
-                    .overflow_y_scroll()
-                    .child(content),
+                    .child(body)
+                    .when_some(scroll.as_ref(), |d, handle| {
+                        d.child(gpui::component::scroll::Scrollbar::vertical(handle))
+                    }),
             );
         #[cfg(feature = "capture")]
         let panel =

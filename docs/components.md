@@ -49,6 +49,17 @@ Use `cx.listener(|this, value: &MyValue, window, cx| { ... })` for typed callbac
 
 A stepper emits a value. Store it on the owning view. For a sheet, edit a draft, copy the draft on Done, and discard it on cancel. This keeps a drag-to-dismiss and a keyboard dismissal consistent. See the [printing example](../playground/gallery/panels.rs).
 
+Use `Sheet::fixed_header` for tabs or validation that must remain reachable while a long form scrolls. Keep this header short enough for the smaller detent. To jump to a field or return to the top, supply a persistent `ScrollHandle` through `Sheet::track_scroll`. This also enables a vertical scrollbar. Each option works on its own. Without either option the whole body scrolls as before.
+
+```rust
+Sheet::new("draft", "Edit", self.level, fields, cx.listener(Self::set_level))
+    .fixed_header(sections)
+    .track_scroll(&self.form_scroll)
+    .trailing(done)
+```
+
+Reset the handle with `self.form_scroll.set_offset(Default::default())` on a new draft or section change. Pass the same handle to a picker inside the body so scrolling dismisses its menu. A picker in the fixed header stays put.
+
 ```rust
 Stepper::new("copies", "Copies", self.copies, 1..=99,
     cx.listener(|view, &next, _, cx| {

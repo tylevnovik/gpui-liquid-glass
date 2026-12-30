@@ -92,7 +92,7 @@ This is a Windows implementation in Rust and GPUI. The index follows Apple's [UI
 | Playground page | Reference or use | Public API | Try this |
 | --- | --- | --- | --- |
 | [Alerts & notices](../playground/gallery/panels.rs) | UIAlertController and feedback | `Dialog` · `Question` · `Notice` | Test the default and cancel buttons, tab order and transient notifications. |
-| [Sheets](../playground/gallery/panels.rs) | UISheetPresentationController | `Sheet` · `Detent` | Drag between medium and large. Only Done commits the draft. |
+| [Sheets](../playground/gallery/panels.rs) | UISheetPresentationController | `Sheet` · `Detent` | Jump to the last page and back with a fixed header. Drag between medium and large. Only Done commits the draft. |
 | [Action sheets](../playground/gallery/sharing.rs) | Action sheets | `ActionSheet` · `SheetAction` | Compare ordinary, destructive and cancel actions. |
 | [Share & activities](../playground/gallery/sharing.rs) | UIActivityViewController | `ActivityView` | Send a title to a local activity. Copy is an explicit command. |
 | [Context menus](../playground/gallery/commands.rs) | UIContextMenuInteraction and UIMenu | `ContextMenu` · `MenuCommand` | Right-click or press Shift+F10, navigate a submenu and return with Escape. |

@@ -60,7 +60,7 @@ catalog! {
     Tree, "Outline view", ListTree, "Lists & collections", "tree hierarchy folders keyboard expand collapse uicollectionlayoutlistconfiguration nsdiffabledatasourcesnapshot outlineitem 树形 树状目录 大纲 层级", "Use a chevron to expand a folder. With a row focused, press → to open it or enter it, and ← to return.";
     Well, "Image wells", ImagePlus, "Lists & collections", "images drag and drop paste preview imagewell choose uiimageview uidropinteraction 图片框 缩略图 图片槽", "Drag the sample image to the other well. Click either well to load the sample. Delete or Backspace clears a focused well.";
     Alerts, "Alerts & notices", BellRing, "Presentation", "alert controller confirmation notifications error notice dialog uialertcontroller uialertaction question dialog::open dialog::answer 确认 冲突 确认替换 确认弹窗 替换确认 取消确认 二次确认 弹窗 对话框 确认框 弹框 警告 提示 通知 toast", "Open the alert and try Enter before choosing an action. Use Tab or the arrow keys to choose, Esc to cancel. Try each notice.";
-    Sheets, "Sheets", PanelBottomOpen, "Presentation", "modal detent medium large resizable drawer sheet bottom drag presentation uisheetpresentationcontroller uipresentationcontroller 抽屉 编辑面板 草稿 底部面板", "Open the print options. Pull the handle up to expand, drag down to dismiss. Only Done commits changes.";
+    Sheets, "Sheets", PanelBottomOpen, "Presentation", "modal detent medium large resizable drawer sheet fixed header scroll bottom drag presentation uisheetpresentationcontroller uipresentationcontroller 抽屉 编辑面板 固定表头 滚动定位 草稿 底部面板", "Jump between options and the last page with the fixed header. Drag the handle to resize. Only Done commits changes.";
     Actions, "Action sheets", PanelBottom, "Presentation", "actionsheet destructive menu alternate choices cancel uialertcontroller uialertaction sheetaction 操作表 动作面板 操作列表", "Pin, archive or delete a sample draft. Click outside or choose Cancel to keep it unchanged.";
     Activity, "Share & activities", Share, "Presentation", "activityviewcontroller copy favorite share panel uiactivityviewcontroller uiactivity uiactivityitemprovider 分享 共享", "Share a title with a local collection or mark it as a favorite. Only Copy title writes to your clipboard.";
     Context, "Context menus", MousePointer2, "Presentation", "right click secondary commands submenu menu shortcuts shift f10 uicontextmenuinteraction uicontextmenuconfiguration uimenu uiaction uikeycommand menucommand 右键菜单 上下文菜单", "Right-click the entry, press Shift + F10, or use More. Pick a destination with the arrows. Escape returns to the previous menu.";
@@ -327,7 +327,8 @@ OutlineView::new("folders", "Folders", [parent], cx.listener(Self::browse))"#
                     .into()
             }
             Self::Sheets => r#"Sheet::new("print", "Print options", self.detent, content,
-    cx.listener(Self::set_detent)).medium_height(342.)
+    cx.listener(Self::set_detent)).medium_height(398.)
+    .fixed_header(shortcuts).track_scroll(&self.scroll)
     .trailing(done_button)"#
                 .into(),
             Self::Actions => r#"ActionSheet::new("actions", title, self.open, options,
