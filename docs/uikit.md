@@ -61,7 +61,7 @@ This is a Windows implementation in Rust and GPUI. The index follows Apple's [UI
 | [Color wells](../playground/gallery/colors.rs) | UIColorWell and UIColorPickerViewController | `ColorWell` · `ColorPicker` | Reserve the widest value label by the trigger. Paint hover and selection strokes without resizing cells. Edit RGBA or drag between wells. |
 | [Font picker](../playground/gallery/typography.rs) | UIFontPickerViewController | `FontPicker` · `FontFamilies` | Filter families, preview with the arrows and commit. |
 | [Image picker](../playground/gallery/imports.rs) | UIImagePickerController, photo selection | `ImagePicker` | Choose from host-provided thumbnails. Cancel retains the previous picture. |
-| [Document picker](../playground/gallery/imports.rs) | UIDocumentPickerViewController | `DocumentPicker` | Open the Windows file, folder or save dialog. The example displays counts only. |
+| [Document picker](../playground/gallery/imports.rs) | UIDocumentPickerViewController | `DocumentPicker` · `PathField` · `PathFieldEvent` | Edit a path, drop one item or press F4 for recent folders. The separate Windows dialog reports a count. |
 | [Pop-up & popover](../playground/gallery/selection.rs) | Pop-up buttons and UIPopoverPresentationController | `Picker` · `Choice` · `Popover` · `ProgressView::meter` | Select P99 with its Chinese hint. Open details. Compare a missing value with a measured one. |
 
 ## Text & input

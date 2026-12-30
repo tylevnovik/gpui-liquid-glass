@@ -36,6 +36,7 @@ mod list;
 mod navigation;
 mod page;
 mod paste;
+mod path_field;
 mod popover;
 mod presentation;
 mod refresh;
@@ -77,6 +78,7 @@ pub use navigation::{
 };
 pub use page::{PageChange, PageControl};
 pub use paste::{PasteControl, PasteStyle};
+pub use path_field::{PathField, PathFieldEvent};
 pub use popover::Popover;
 pub(crate) use presentation::window_layer;
 pub use presentation::{ActionSheet, ActivityView, Detent, Sheet, SheetAction};
