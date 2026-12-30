@@ -73,7 +73,7 @@ pub use keyboard::{KeyboardLayout, VirtualKeyboard};
 pub use labels::{Emphasis, GroupBox, Label, LabelStyle, Lockup};
 pub use list::{Disclosure, ListRow, ListSection};
 pub use navigation::{
-    BarAction, NavigationBar, ScrollingTabBar, TabBar, TabItem, Toolbar, path_control,
+    BarAction, CompactPath, NavigationBar, ScrollingTabBar, TabBar, TabItem, Toolbar, path_control,
 };
 pub use page::{PageChange, PageControl};
 pub use paste::{PasteControl, PasteStyle};

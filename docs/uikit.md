@@ -47,7 +47,7 @@ This is a Windows implementation in Rust and GPUI. The index follows Apple's [UI
 | Playground page | Reference or use | Public API | Try this |
 | --- | --- | --- | --- |
 | [Tab bar](../playground/gallery/navigation.rs) | UITabBar, UITabBarItem | `TabBar` · `TabItem` | Rest the lens inside equal margins, 5 px for stacked labels and 4 for inline labels. Move the lens or clear a badge. |
-| [Navigation & tools](../playground/gallery/navigation.rs) | UINavigationBar, UIToolbar and UIBarButtonItem groups | `NavigationBar` · `Toolbar` · `BarAction` · `path_control` | Navigate folders. Shrink the available space to move lower-priority actions into More. |
+| [Navigation & tools](../playground/gallery/navigation.rs) | UINavigationBar, UIToolbar and UIBarButtonItem groups | `NavigationBar` · `Toolbar` · `BarAction` · `path_control` · `CompactPath` | Navigate folders. Keep a path on one line with a keyboard-accessible ancestor menu. Shrink the available space to move lower-priority actions into More. |
 | [Page control](../playground/gallery/navigation.rs) | UIPageControl | `PageControl` · `PageChange` | Scrub among pages, then release outside to preserve the old choice. |
 | [Image view](../playground/gallery/navigation.rs) | UIImageView | `ImageView` | Round the viewport. Fit or fill, zoom, pan the enlarged picture and reset without moving the frame. |
 | [Scrolling tab bar](../playground/gallery/reading.rs) | UIScrollView, UITabBarController, UIScrollEdgeEffect | `ScrollView` · `ScrollingTabBar` · `ScrollEdgeEffect` | Scroll down to minimize. Reverse or activate the remaining tab to restore. Compare soft, hard and unfiltered edges. |

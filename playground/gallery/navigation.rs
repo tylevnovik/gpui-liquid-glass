@@ -1,7 +1,7 @@
 use super::*;
 use glass::{
-    ActionButton, BarAction, ButtonStyle, ImageView, NavigationBar, PageChange, PageControl,
-    TabBar, TabItem, Toolbar, path_control,
+    ActionButton, BarAction, ButtonStyle, CompactPath, ImageView, NavigationBar, PageChange,
+    PageControl, TabBar, TabItem, Toolbar,
 };
 use std::sync::Arc;
 
@@ -176,13 +176,17 @@ impl Gallery {
             .leading(probe("go-back", up))
             .trailing(tools)
             .build(p);
-        let path = path_control(
+        let path = CompactPath::new(
             "folders",
-            p,
             PATH.iter()
                 .enumerate()
                 .take(s.depth + 1)
                 .map(|(i, name)| ((*name).into(), i)),
+        )
+        .track_scroll(&self.document.scroll)
+        .build(
+            p,
+            if s.narrow { 142. } else { 370. },
             cx.listener(|g, &i, _, cx| {
                 g.navigation_demo.depth = i;
                 cx.notify()
